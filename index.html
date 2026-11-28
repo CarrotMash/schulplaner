@@ -1307,7 +1307,13 @@ async function sendSchulBuddy(frage){
   // Optimierung: nur die letzten Nachrichten mitschicken, nicht die komplette Historie
   const r = await api("schulbuddy_chat", {system: systemPrompt, history: state.sbHistory.slice(-MAX_HISTORY_TO_API)});
   if(r.answer){ state.sbHistory.push({role:"assistant", content:r.answer}); }
-  else{ state.sbHistory.push({role:"assistant", content:"⚠️ Da ist leider etwas schiefgelaufen. Versuch's gleich nochmal."}); }
+  else{
+    // Fehlerursache sichtbar machen, statt sie zu verschlucken (Details landen in der Konsole).
+    if(r.error) console.warn("SchulBuddy-Fehler:", r.error, r.detail || "");
+    const hinweis = r.error==="no_api_key" ? " (KI-Schlüssel fehlt – bitte Papa Bescheid sagen.)"
+                  : r.error==="anthropic_error" ? " (Die KI hat einen Fehler gemeldet.)" : "";
+    state.sbHistory.push({role:"assistant", content:"⚠️ Da ist leider etwas schiefgelaufen. Versuch's gleich nochmal."+hinweis});
+  }
   sbSending = false;
   render();
   const box2 = document.getElementById("chatBox"); if(box2) box2.scrollTop = box2.scrollHeight;
