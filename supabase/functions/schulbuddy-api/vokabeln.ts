@@ -19,6 +19,14 @@ const RUNDE_GROESSE = 10;
 const MUENZ_TAGESLIMIT = 80; // Münzen aus Lernrunden pro Tag (Boni zählen extra)
 const KI_LISTEN_PRO_TAG = 5;
 const ABZEICHEN_BONUS = 20;
+const LEVEL_BONUS_PRO_LEVEL = 10; // Levelaufstieg auf Level L bringt L × 10 Münzen
+
+// Münzbonus für alle Level, die zwischen vorher und nachher erreicht wurden
+function levelBonus(vorher: number, nachher: number): { level: number; muenzen: number }[] {
+  const out = [];
+  for (let l = vorher + 1; l <= nachher; l++) out.push({ level: l, muenzen: l * LEVEL_BONUS_PRO_LEVEL });
+  return out;
+}
 
 export const ABZEICHEN = [
   { id: "erste_runde", emoji: "🎉", name: "Los geht's!", text: "Erste Lernrunde geschafft" },
@@ -256,7 +264,7 @@ export async function handleVokabeln(
         gesamt: woerter.length, faellig, gemeistert, neu, themen: themenListe,
       });
     }
-    const { data: shop } = await supabase.from("belohnungen").select("id, titel, emoji, kosten").eq("aktiv", true).order("kosten");
+    const { data: shop } = await supabase.from("belohnungen").select("id, titel, emoji, kosten, ab_level").eq("aktiv", true).order("ab_level").order("kosten");
     const { data: meine } = await supabase.from("einloesungen").select("id, titel, emoji, kosten, status, created_at")
       .eq("name", user).order("created_at", { ascending: false }).limit(10);
     const { data: einsprueche } = await supabase.from("einsprueche").select("id, frage, loesung, antwort, sprache, status, created_at")
@@ -433,6 +441,9 @@ export async function handleVokabeln(
     }
 
     const neuXp = profil.xp + xp;
+    for (const lb of levelBonus(levelVorher, levelAusXp(neuXp))) {
+      bonus.push({ grund: `⬆️ Level ${lb.level} erreicht`, muenzen: lb.muenzen });
+    }
     await supabase.from("lern_profil").update({
       xp: neuXp, streak, streak_max: Math.max(profil.streak_max || 0, streak),
       letzter_lerntag: vollstaendig ? heute : profil.letzter_lerntag,
@@ -649,7 +660,8 @@ export async function handleVokabeln(
       const p = await profilHolen(supabase, e.name);
       await supabase.from("lern_profil").update({ xp: p.xp + 15, updated_at: new Date().toISOString() }).eq("name", e.name);
       await supabase.from("lern_log").insert({ name: e.name, sprache: e.sprache, thema: "Einspruch", richtig: 1, gesamt: 0, xp: 15, muenzen: 1 });
-      await supabase.rpc("vk_muenzen_buchen", { p_name: e.name, p_delta: 1 });
+      const lvBonus = levelBonus(levelAusXp(p.xp), levelAusXp(p.xp + 15)).reduce((s2, b) => s2 + b.muenzen, 0);
+      await supabase.rpc("vk_muenzen_buchen", { p_name: e.name, p_delta: 1 + lvBonus });
       // Antwort als gültige Alternative übernehmen (gilt dann für alle, die dieses Wort lernen)
       if (body.uebernehmen) {
         const { data: w } = await supabase.from("quiz_vokabeln").select("wort_fremd").eq("id", e.vokabel_id).maybeSingle();
@@ -667,6 +679,8 @@ export async function handleVokabeln(
     const verbot = nurKind(); if (verbot) return verbot;
     const { data: b } = await supabase.from("belohnungen").select("*").eq("id", body.belohnung_id).eq("aktiv", true).maybeSingle();
     if (!b) return json({ error: "nicht_gefunden" }, 404);
+    const ich = await profilHolen(supabase, user);
+    if (levelAusXp(ich.xp) < (b.ab_level || 1)) return json({ error: "level_zu_niedrig", ab_level: b.ab_level }, 400);
     const { data: stand, error } = await supabase.rpc("vk_muenzen_buchen", { p_name: user, p_delta: -b.kosten });
     if (error) return json({ error: "zu_wenig_muenzen" }, 400);
     await supabase.from("einloesungen").insert({ name: user, belohnung_id: b.id, titel: b.titel, emoji: b.emoji, kosten: b.kosten });
@@ -717,7 +731,7 @@ export async function handleVokabeln(
     const { data: einsprueche } = await supabase.from("einsprueche").select("*").eq("status", "offen").order("created_at");
     const { data: verlauf } = await supabase.from("einloesungen").select("*").neq("status", "offen")
       .order("bearbeitet_am", { ascending: false }).limit(10);
-    const { data: belohnungen } = await supabase.from("belohnungen").select("*").order("aktiv", { ascending: false }).order("kosten");
+    const { data: belohnungen } = await supabase.from("belohnungen").select("*").order("aktiv", { ascending: false }).order("ab_level").order("kosten");
     const eigeneThemen = await alle((von, bis) =>
       supabase.from("quiz_vokabeln").select("besitzer, sprache, thema, quelle").not("besitzer", "is", null).order("id").range(von, bis)
     );
@@ -752,8 +766,10 @@ export async function handleVokabeln(
     const titel = String(body.titel || "").trim().slice(0, 60);
     const kosten = Math.round(Number(body.kosten));
     const emoji = String(body.emoji || "🎁").trim().slice(0, 8) || "🎁";
+    const abLevel = Math.min(Math.max(Math.round(Number(body.ab_level) || 1), 1), 50);
     if (body.id) {
       const upd: any = {};
+      if (body.ab_level !== undefined) upd.ab_level = abLevel;
       if (typeof body.aktiv === "boolean") upd.aktiv = body.aktiv;
       if (titel) upd.titel = titel;
       if (kosten > 0) upd.kosten = kosten;
@@ -762,7 +778,7 @@ export async function handleVokabeln(
       if (error) return json({ error: "db_error" }, 500);
     } else {
       if (!titel || !(kosten > 0)) return json({ error: "ungueltig" }, 400);
-      const { error } = await supabase.from("belohnungen").insert({ titel, kosten, emoji, aktiv: true });
+      const { error } = await supabase.from("belohnungen").insert({ titel, kosten, emoji, aktiv: true, ab_level: abLevel });
       if (error) return json({ error: "db_error" }, 500);
     }
     return json({ ok: true });
