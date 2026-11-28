@@ -287,6 +287,11 @@ select{ -webkit-appearance:none; appearance:none;
 .chat-input-row{display:flex;gap:8px;}
 .chat-input-row input{flex:1;}
 .chat-input-row button{width:auto;padding:12px 18px;}
+.chat-input-row .btn.cam{padding:12px 13px;}
+.chat-msg img{display:block;max-width:100%;max-height:220px;border-radius:10px;margin-bottom:6px;}
+.foto-vorschau{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:8px;margin-bottom:8px;}
+.foto-vorschau img{width:58px;height:58px;object-fit:cover;border-radius:10px;}
+.foto-vorschau span{flex:1;font-size:.8rem;color:var(--muted);}
 
 /* ---------- Skeletons ---------- */
 .skel{background:linear-gradient(90deg,#211d3a 25%,#2a2650 37%,#211d3a 63%);background-size:400% 100%;
@@ -512,6 +517,7 @@ let state = {
   sbFach: null,
   sbLevel: null,
   sbHistory: [],
+  sbBild: null,   // noch nicht gesendetes Foto {dataUrl, media_type, data}
   klausuren: [],
   klausurenLoaded: false,
   calMonth: new Date().getMonth(),
@@ -1311,6 +1317,39 @@ function renderFerien(){
   `;
 }
 
+/* -------------------- FOTOS (Kamera/Upload) --------------------
+   Fotos werden im Browser verkleinert und nur zur Auswertung an die KI geschickt – gespeichert wird nichts. */
+async function bildVorbereiten(file, maxSeite){
+  if(!file || !file.type.startsWith("image/")) throw new Error("kein_bild");
+  const url = URL.createObjectURL(file);
+  try{
+    const img = await new Promise((res, rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=()=>rej(new Error("bild_unlesbar")); i.src=url; });
+    const f = Math.min(1, maxSeite / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth*f); c.height = Math.round(img.naturalHeight*f);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const dataUrl = c.toDataURL("image/jpeg", 0.85);
+    return {dataUrl, media_type:"image/jpeg", data:dataUrl.split(",")[1]};
+  } finally { URL.revokeObjectURL(url); }
+}
+// Zwei versteckte Datei-Felder: eins öffnet direkt die Kamera, eins die Galerie/Dateien.
+function fotoInputsHtml(prefix){
+  return `<input type="file" accept="image/*" capture="environment" id="${prefix}Kamera" hidden>
+          <input type="file" accept="image/*" id="${prefix}Datei" hidden>`;
+}
+function fotoInputsVerbinden(prefix, onBild, maxSeite){
+  for(const id of [prefix+"Kamera", prefix+"Datei"]){
+    const el = document.getElementById(id);
+    if(el) el.onchange = async ()=>{
+      const file = el.files && el.files[0]; el.value = "";
+      if(!file) return;
+      try{ await onBild(await bildVorbereiten(file, maxSeite)); }
+      catch(e){ showToast("❌ Das Bild konnte nicht gelesen werden (Format?)."); }
+    };
+  }
+}
+const FOTO_TUTOR_HINWEIS = "\nWenn ein Foto (z. B. ein Arbeitsblatt) dabei ist: Lies die Aufgaben sorgfältig, sag kurz, worum es geht, und hilf Schritt für Schritt mit Tipps und Denkanstößen – keine fertigen Lösungen. Ist etwas unleserlich, frag nach.";
+
 /* -------------------- SCHULBUDDY -------------------- */
 function renderSchulBuddy(){
   if(!state.sbFach){
@@ -1334,8 +1373,9 @@ function renderSchulBuddy(){
     </div>`;
   }
   const info = FAECHER[state.sbFach];
-  const chatHtml = state.sbHistory.map(m=>`<div class="chat-msg ${m.role==='user'?'user':'bot'}">${esc(m.content)}</div>`).join("");
-  const begruessung = !state.sbHistory.length ? `<div class="info-box">${BEGRUESSUNG[state.sbFach]||'Hey! Womit kann ich dir helfen?'}</div>` : "";
+  const chatHtml = state.sbHistory.map(m=>`<div class="chat-msg ${m.role==='user'?'user':'bot'}">${m.bildUrl?`<img src="${m.bildUrl}" alt="Foto">`:""}${esc(m.content)}</div>`).join("");
+  const begruessung = !state.sbHistory.length ? `<div class="info-box">${BEGRUESSUNG[state.sbFach]||'Hey! Womit kann ich dir helfen?'}<br><span style="font-size:.78rem;opacity:.85;">📷 Tipp: Fotografier dein Arbeitsblatt – ich gebe dir Denkanstöße dazu.</span></div>` : "";
+  const vorschau = state.sbBild ? `<div class="foto-vorschau"><img src="${state.sbBild.dataUrl}" alt="Foto-Vorschau"><span>Foto wird mit deiner nächsten Frage geschickt.</span><button class="btn ghost small" id="sbBildWeg" aria-label="Foto entfernen">✕</button></div>` : "";
   return `
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
     <button class="btn ghost small" data-fach-back="1" aria-label="Fach wechseln">←</button>
@@ -1349,8 +1389,12 @@ function renderSchulBuddy(){
   </div>
   ${begruessung}
   <div class="chat-box" id="chatBox">${chatHtml}</div>
+  ${vorschau}
+  ${fotoInputsHtml("sb")}
   <form class="chat-input-row" id="chatForm">
-    <input type="text" name="frage" placeholder="Deine Frage zu ${esc(state.sbFach)}...">
+    <button class="btn secondary cam" type="button" id="sbKameraBtn" aria-label="Foto aufnehmen">📷</button>
+    <button class="btn secondary cam" type="button" id="sbDateiBtn" aria-label="Bild auswählen">🖼️</button>
+    <input type="text" name="frage" placeholder="${state.sbBild?"Was ist deine Frage dazu?":`Deine Frage zu ${esc(state.sbFach)}...`}">
     <button class="btn" type="submit" aria-label="Senden">➤</button>
   </form>
   `;
@@ -1359,7 +1403,9 @@ let sbSending = false;
 async function sendSchulBuddy(frage){
   if(sbSending) return;
   sbSending = true;
-  state.sbHistory.push({role:"user", content:frage});
+  const msg = {role:"user", content:frage};
+  if(state.sbBild){ msg.bild = {media_type:state.sbBild.media_type, data:state.sbBild.data}; msg.bildUrl = state.sbBild.dataUrl; state.sbBild = null; }
+  state.sbHistory.push(msg);
   render();
   const box = document.getElementById("chatBox");
   if(box){
@@ -1367,14 +1413,22 @@ async function sendSchulBuddy(frage){
     box.insertAdjacentHTML("beforeend", `<div class="chat-msg bot" id="sbTyping">💭 tippt …</div>`);
     box.scrollTop = box.scrollHeight;
   }
-  const systemPrompt = FAECHER[state.sbFach].prompt.replace("{level}", state.sbLevel);
+  const hatFoto = state.sbHistory.some(m=>m.bild);
+  const systemPrompt = FAECHER[state.sbFach].prompt.replace("{level}", state.sbLevel) + (hatFoto ? FOTO_TUTOR_HINWEIS : "");
   // Optimierung: nur die letzten Nachrichten mitschicken, nicht die komplette Historie
-  const r = await api("schulbuddy_chat", {system: systemPrompt, history: state.sbHistory.slice(-MAX_HISTORY_TO_API)});
+  // Nur die letzten Nachrichten mitschicken – das jüngste Foto aber immer (sonst „vergisst“ die KI das Arbeitsblatt).
+  const bildIdx = state.sbHistory.map(m=>!!m.bild).lastIndexOf(true);
+  let start = Math.max(0, state.sbHistory.length - MAX_HISTORY_TO_API);
+  if(bildIdx >= 0 && bildIdx < start) start = bildIdx;
+  const verlauf = state.sbHistory.slice(start).map((m,i)=>({role:m.role, content:m.content, ...(start+i===bildIdx ? {bild:m.bild} : {})}));
+  const r = await api("schulbuddy_chat", {system: systemPrompt, history: verlauf});
   if(r.answer){ state.sbHistory.push({role:"assistant", content:r.answer}); }
   else{
     // Fehlerursache sichtbar machen, statt sie zu verschlucken (Details landen in der Konsole).
     if(r.error) console.warn("SchulBuddy-Fehler:", r.error, r.detail || "");
-    const hinweis = r.error==="no_api_key" ? " (KI-Schlüssel fehlt – bitte Papa Bescheid sagen.)"
+    const hinweis = r.error==="foto_limit" ? " (Heute wurden schon 20 Fotos ausgewertet – morgen wieder!)"
+                  : r.error==="bild_ungueltig" ? " (Das Foto konnte nicht verarbeitet werden.)"
+                  : r.error==="no_api_key" ? " (KI-Schlüssel fehlt – bitte Papa Bescheid sagen.)"
                   : r.error==="anthropic_error" ? " (Die KI hat einen Fehler gemeldet.)" : "";
     state.sbHistory.push({role:"assistant", content:"⚠️ Da ist leider etwas schiefgelaufen. Versuch's gleich nochmal."+hinweis});
   }
@@ -1400,6 +1454,7 @@ let vk = {
   screen:"home",          // home | runde | ergebnis
   runde:null, idx:0, antworten:[], fb:null, kette:0, gewaehlt:null, sende:false,
   ergebnis:null, offeneSprache:null, elternKind:"Mila",
+  letzteListe:null,       // zuletzt gespeicherte eigene Liste -> „Jetzt abfragen“
 };
 
 /* Antwortprüfung – identisch zur Edge Function (dort zählt sie verbindlich) */
@@ -1435,6 +1490,8 @@ const vkFehlerText = (e)=>({
   ki_limit:"Heute wurden schon 5 KI-Listen erstellt – morgen wieder!", ki_antwort_unbrauchbar:"Die KI hat Quatsch geliefert – versuch's nochmal.",
   no_api_key:"KI-Schlüssel fehlt.", keine_paare:"Keine Zeile erkannt. Format: deutsch = fremd", thema_fehlt:"Bitte ein Thema angeben.",
   network_error:"Keine Verbindung.",
+  foto_limit:"Heute wurden schon genug Fotos ausgewertet – morgen wieder!", bild_ungueltig:"Das Foto konnte nicht verarbeitet werden.",
+  keine_vokabeln_erkannt:"Auf dem Foto wurden keine Vokabeln erkannt. Tipp: gerade von oben, gutes Licht, Seite füllt das Bild.",
 }[e] || "Da ist etwas schiefgelaufen.");
 
 async function loadVk(){
@@ -1536,9 +1593,14 @@ function renderVokabeln(){
     <form id="vkEigeneForm">
       <div class="row"><select name="sprache">${sprachOptionen}</select>
         <input name="thema" maxlength="40" placeholder="z. B. Unit 3" required></div>
+      ${fotoInputsHtml("vk")}
+      <div class="row" style="margin-top:10px;">
+        <button class="btn secondary" type="button" id="vkKameraBtn">📷 Heftseite fotografieren</button>
+        <button class="btn secondary" type="button" id="vkDateiBtn" style="flex:0 0 auto;width:auto;" aria-label="Bild auswählen">🖼️</button>
+      </div>
       <label>Wörter (eine Zeile pro Wort)</label>
       <textarea name="text" rows="5" placeholder="Haus = la maison&#10;Hund = le chien"></textarea>
-      <div id="vkEigeneMsg"></div>
+      <div id="vkEigeneMsg">${vk.letzteListe ? `<div class="success-box" style="display:flex;align-items:center;gap:10px;"><span style="flex:1;">✅ „${esc(vk.letzteListe.thema)}“ gespeichert!</span><button class="btn small" type="button" data-vk-start="${vk.letzteListe.sprache}" data-vk-thema="${esc(vk.letzteListe.thema)}">▶ Jetzt abfragen</button></div>` : ""}</div>
       <div class="row" style="margin-top:10px;">
         <button class="btn" type="submit">💾 Speichern</button>
         <button class="btn secondary" type="button" id="vkKiBtn">✨ KI-Liste zum Thema</button>
@@ -1660,6 +1722,11 @@ function renderVkEltern(){
     <div class="row" style="margin-bottom:6px;">${CHILD_NAMES.map(n=>`<button class="kind-chip ${n===kind?'selected':''}" data-vk-kind="${n}" style="${n===kind?`background:${CHILDREN[n].hex}`:""}">${CHILDREN[n].emoji} ${n}</button>`).join("")}</div>
     <form id="vkEigeneForm">
       <div class="row"><select name="sprache">${sprachOpt}</select><input name="thema" maxlength="40" placeholder="z. B. Unit 3 / Lektion 4" required></div>
+      ${fotoInputsHtml("vk")}
+      <div class="row" style="margin-top:10px;">
+        <button class="btn secondary" type="button" id="vkKameraBtn">📷 Heftseite fotografieren</button>
+        <button class="btn secondary" type="button" id="vkDateiBtn" style="flex:0 0 auto;width:auto;" aria-label="Bild auswählen">🖼️</button>
+      </div>
       <label>Eigene Wörter (eine Zeile: deutsch = fremd) – oder leer lassen und KI nutzen</label>
       <textarea name="text" rows="4" placeholder="Haus = la maison"></textarea>
       <div id="vkEigeneMsg"></div>
@@ -1676,6 +1743,7 @@ function renderVkEltern(){
 async function vkStarteRunde(sprache, thema){
   const r = await api("vk_runde", {sprache, thema: thema||null});
   if(r.error){ showToast("❌ "+vkFehlerText(r.error)); return; }
+  vk.letzteListe = null;
   vk.runde = r; vk.idx=0; vk.antworten=[]; vk.fb=null; vk.kette=0; vk.gewaehlt=null; vk.ergebnis=null; vk.screen="runde";
   render(); window.scrollTo(0,0);
 }
@@ -1757,9 +1825,26 @@ function attachVkEvents(){
         showToast(`✅ ${r.anzahl} Wörter gespeichert${r.neuesAbzeichen?" – neues Abzeichen ✍️!":""}`);
         if(r.neuesAbzeichen) vkKonfetti();
         if(r.fehler?.length) showToast(`⚠️ ${r.fehler.length} Zeile(n) nicht erkannt`);
-        vk.offeneSprache = fd.get("sprache"); await loadVk();
+        vk.offeneSprache = fd.get("sprache");
+        vk.letzteListe = CHILD_NAMES.includes(state.user) && r.anzahl>=4 ? {sprache:fd.get("sprache"), thema:String(fd.get("thema")).trim().slice(0,40)} : null;
+        await loadVk();
       });
     };
+    // Foto einer Vokabelheft-/Buchseite -> KI liest die Wortpaare ab -> Liste zum Prüfen ins Textfeld
+    $("vkKameraBtn").onclick = ()=>$("vkKamera").click();
+    $("vkDateiBtn").onclick = ()=>$("vkDatei").click();
+    fotoInputsVerbinden("vk", async (bild)=>{
+      const fd = new FormData(ef);
+      msg.innerHTML = `<div class="info-box" style="display:flex;align-items:center;gap:10px;"><img src="${bild.dataUrl}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:8px;"><span>🔍 Die KI liest deine Seite … (dauert ein paar Sekunden)</span></div>`;
+      const r = await api("vk_foto_lesen", {sprache:fd.get("sprache"), bild:{media_type:bild.media_type, data:bild.data}, fuer});
+      if(r.error){ msg.innerHTML = `<div class="error-box">❌ ${vkFehlerText(r.error)}</div>`; return; }
+      const ta = ef.querySelector('textarea[name="text"]'), th = ef.querySelector('input[name="thema"]');
+      ta.value = (ta.value.trim() ? ta.value.trim()+"\n" : "") + r.zeilen;
+      ta.rows = Math.min(14, Math.max(5, ta.value.split("\n").length));
+      if(!th.value.trim() && r.thema) th.value = r.thema;
+      msg.innerHTML = `<div class="success-box">📸 ${r.anzahl} Vokabeln erkannt. Bitte kurz prüfen, ggf. korrigieren – dann „Speichern“.</div>`;
+      ta.scrollIntoView({behavior:"smooth", block:"center"});
+    }, 2000);
     $("vkKiBtn").onclick = ()=>{ const fd=new FormData(ef);
       if(String(fd.get("thema")||"").trim().length<3){ msg.innerHTML=`<div class="error-box">Bitte zuerst ein Thema eingeben (z. B. „Im Restaurant“).</div>`; return; }
       withPending($("vkKiBtn"), async ()=>{
@@ -2015,11 +2100,17 @@ function attachViewEvents(){
       state.sbLevel = b.dataset.level; render();
     });
     document.querySelectorAll("[data-fach-back]").forEach(b=>b.onclick = ()=>{
-      if(state.sbLevel){ state.sbLevel=null; state.sbHistory=[]; } else { state.sbFach=null; }
+      if(state.sbLevel){ state.sbLevel=null; state.sbHistory=[]; state.sbBild=null; } else { state.sbFach=null; }
       render();
     });
     const sbReset = document.getElementById("sbReset");
-    if(sbReset) sbReset.onclick = ()=>{ state.sbHistory=[]; render(); };
+    if(sbReset) sbReset.onclick = ()=>{ state.sbHistory=[]; state.sbBild=null; render(); };
+    const kb = document.getElementById("sbKameraBtn"), db = document.getElementById("sbDateiBtn");
+    if(kb) kb.onclick = ()=>document.getElementById("sbKamera").click();
+    if(db) db.onclick = ()=>document.getElementById("sbDatei").click();
+    fotoInputsVerbinden("sb", (bild)=>{ state.sbBild = bild; render(); const i=document.querySelector('#chatForm input[name="frage"]'); if(i) i.focus(); }, 1600);
+    const weg = document.getElementById("sbBildWeg");
+    if(weg) weg.onclick = ()=>{ state.sbBild=null; render(); };
     document.querySelectorAll("[data-topic]").forEach(b=>b.onclick = ()=>{
       if(!sbSending) sendSchulBuddy(`Kannst du mir ${b.dataset.topic} erklären?`);
     });
@@ -2027,7 +2118,7 @@ function attachViewEvents(){
     if(chatForm) chatForm.onsubmit = (e)=>{
       e.preventDefault();
       const fd = new FormData(chatForm);
-      const frage = fd.get("frage").trim();
+      const frage = fd.get("frage").trim() || (state.sbBild ? "Kannst du mir bei diesem Arbeitsblatt helfen?" : "");
       if(!frage || sbSending) return;
       chatForm.reset();
       sendSchulBuddy(frage);

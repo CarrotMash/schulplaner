@@ -154,6 +154,24 @@ function mischen<T>(arr: T[]): T[] {
   }
   return a;
 }
+// ---------------- Fotos (werden nicht gespeichert, nur an die KI geschickt) ----------------
+const BILD_TYPEN = ["image/jpeg", "image/png", "image/webp"];
+export function bildBlock(b: any): any | null {
+  if (!b || typeof b.data !== "string" || !BILD_TYPEN.includes(b.media_type)) return null;
+  if (b.data.length < 100 || b.data.length > 7_000_000 || !/^[A-Za-z0-9+/=]+$/.test(b.data.slice(0, 200))) return null;
+  return { type: "image", source: { type: "base64", media_type: b.media_type, data: b.data } };
+}
+// Tageslimit für KI-Bildauswertungen; zählt den Aufruf mit, wenn er erlaubt ist.
+export async function kiLimitOk(supabase: any, name: string, art: string, max: number): Promise<boolean> {
+  const heute = berlinDatum();
+  const { data } = await supabase.from("ki_nutzung").select("created_at").eq("name", name).eq("art", art)
+    .gte("created_at", new Date(Date.now() - 36 * 3600000).toISOString());
+  const anzahl = (data || []).filter((r: any) => berlinDatum(new Date(r.created_at)) === heute).length;
+  if (anzahl >= max) return false;
+  await supabase.from("ki_nutzung").insert({ name, art });
+  return true;
+}
+
 async function pinnwand(supabase: any, name: string, text: string) {
   await supabase.from("nachrichten").insert({ name, text: text.slice(0, 200) });
 }
@@ -539,6 +557,49 @@ export async function handleVokabeln(
     const { error } = await supabase.from("quiz_vokabeln").insert(paare);
     if (error) return json({ error: "db_error", detail: error.message }, 500);
     return json({ ok: true, anzahl: paare.length, beispiele: paare.slice(0, 3).map((p) => `${p.wort_de} = ${p.wort_fremd}`) });
+  }
+
+  // ---------- Foto einer Vokabelheft-/Buchseite auslesen ----------
+  if (action === "vk_foto_lesen") {
+    const kind = zielKind();
+    if (!kind) return json({ error: "kind_fehlt" }, 400);
+    if (!anthropicKey) return json({ error: "no_api_key" }, 500);
+    const sprache = String(body.sprache || "");
+    if (!SPRACHEN_PRO_KIND[kind].includes(sprache)) return json({ error: "sprache_nicht_erlaubt" }, 400);
+    const block = bildBlock(body.bild);
+    if (!block) return json({ error: "bild_ungueltig" }, 400);
+    if (!(await kiLimitOk(supabase, user, "vokabel_foto", 10))) return json({ error: "foto_limit" }, 429);
+    const prompt = `Auf dem Foto ist eine Seite aus einem Vokabelheft oder Schulbuch für ${SPRACH_NAME[sprache]}. ` +
+      `Lies ALLE Vokabelpaare ab (Wort in der Fremdsprache und deutsche Bedeutung). Übernimm die Schreibweise genau, ` +
+      `inklusive Akzenten, Artikeln und Klammerzusätzen. Ergänze nichts, was nicht auf dem Foto steht, und lass Unleserliches weg. ` +
+      `Ignoriere Beispielsätze, Lautschrift und Seitenzahlen. Wenn eine Überschrift (z. B. Unit, Lektion, Thema) erkennbar ist, ` +
+      `nimm sie als Thema, sonst ein kurzes passendes Thema (max. 4 Wörter). ` +
+      `Antworte NUR mit JSON: {"thema":"…","paare":[{"de":"…","fremd":"…"}]}. Ohne erkennbare Vokabeln: {"thema":"","paare":[]}`;
+    const resp = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": anthropicKey, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({
+        model: "claude-haiku-5-5", max_tokens: 4000,
+        system: "Du liest handschriftliche und gedruckte Vokabellisten sehr genau ab. Du antwortest ausschließlich mit gültigem JSON.",
+        messages: [{ role: "user", content: [block, { type: "text", text: prompt }] }],
+      }),
+    });
+    if (!resp.ok) return json({ error: "anthropic_error", detail: await resp.text() }, 502);
+    const data = await resp.json();
+    const text = (data?.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
+    let erg: any = {};
+    try { erg = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch { /* unten behandelt */ }
+    const sauber = (x: string) => x.replace(/[=\r\n\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+    const paare = (Array.isArray(erg.paare) ? erg.paare : [])
+      .filter((p: any) => p && typeof p.de === "string" && typeof p.fremd === "string")
+      .map((p: any) => ({ de: sauber(p.de), fremd: sauber(p.fremd) }))
+      .filter((p: any) => p.de && p.fremd)
+      .slice(0, 80);
+    if (!paare.length) return json({ error: "keine_vokabeln_erkannt" }, 422);
+    return json({
+      ok: true, anzahl: paare.length, thema: sauber(String(erg.thema || "")).slice(0, 40),
+      zeilen: paare.map((p: any) => `${p.de} = ${p.fremd}`).join("\n"),
+    });
   }
 
   // ---------- Shop: Kinder lösen ein ----------

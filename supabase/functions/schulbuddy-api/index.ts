@@ -5,7 +5,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import createHafasClient from "npm:nahsh-hafas@5";
-import { handleVokabeln } from "./vokabeln.ts";
+import { bildBlock, handleVokabeln, kiLimitOk } from "./vokabeln.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -309,7 +309,22 @@ Deno.serve(async (req) => {
     if (action === "schulbuddy_chat") {
       if (!ANTHROPIC_API_KEY) return json({ error: "no_api_key" }, 500);
       const systemPrompt = String(body.system || "");
-      const history = Array.isArray(body.history) ? body.history : [];
+      const roh: Array<Record<string, any>> = Array.isArray(body.history) ? body.history : [];
+      // Nur das jüngste Foto (z. B. Arbeitsblatt) wird an die KI geschickt; Fotos werden nicht gespeichert.
+      let letztesBild = -1;
+      roh.forEach((m, i) => { if (m?.bild?.data) letztesBild = i; });
+      if (letztesBild >= 0 && letztesBild === roh.length - 1) {
+        if (!bildBlock(roh[letztesBild].bild)) return json({ error: "bild_ungueltig" }, 400);
+        if (!(await kiLimitOk(supabase, user, "tutor_foto", 20))) return json({ error: "foto_limit" }, 429);
+      }
+      const history = roh.map((m, i) => {
+        const role = m?.role === "assistant" ? "assistant" : "user";
+        const text = String(m?.content || "");
+        const block = i === letztesBild ? bildBlock(m.bild) : null;
+        return block
+          ? { role, content: [block, { type: "text", text: text || "Hilf mir bitte bei diesem Arbeitsblatt." }] }
+          : { role, content: text || "(Foto)" };
+      });
       const resp = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: {
