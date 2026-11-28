@@ -61,6 +61,22 @@ async function requireUser(token: string | undefined): Promise<string | null> {
   return data.name as string;
 }
 
+// Schutz vor Passwort-Raten: nach 5 Fehlversuchen in 15 Minuten ist der Name für diese Aktion gesperrt.
+const MAX_FEHLVERSUCHE = 5;
+const SPERR_MINUTEN = 15;
+async function gesperrt(name: string, art: string): Promise<boolean> {
+  const seit = new Date(Date.now() - SPERR_MINUTEN * 60000).toISOString();
+  const { count } = await supabase.from("login_versuche").select("id", { count: "exact", head: true })
+    .eq("name", name).eq("art", art).gte("created_at", seit);
+  return (count ?? 0) >= MAX_FEHLVERSUCHE;
+}
+async function fehlversuch(name: string, art: string) {
+  await supabase.from("login_versuche").insert({ name, art });
+}
+async function versucheLoeschen(name: string, art: string) {
+  await supabase.from("login_versuche").delete().eq("name", name).eq("art", art);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -76,14 +92,21 @@ Deno.serve(async (req) => {
 
   try {
     // ---------------- AUTH (kein Token nötig) ----------------
+    if (action === "offene_namen") {
+      // Familienmitglieder ohne Konto – nur für sie wird „Neu hier?“ angezeigt.
+      const { data } = await supabase.from("nutzer").select("name");
+      const vorhanden = new Set((data || []).map((n) => n.name));
+      return json({ namen: NAMEN.filter((n) => !vorhanden.has(n)) });
+    }
+
     if (action === "register") {
       const name = String(body.name || "");
       const passwort = String(body.passwort || "");
-      const rolle = String(body.rolle || "Kind");
+      const rolle = CHILD_NAMES.includes(name) ? "Kind" : "Eltern"; // Rolle ergibt sich aus dem Namen
       const frage = String(body.frage || "").trim();
       const antwort = String(body.antwort || "").trim();
       if (!NAMEN.includes(name)) return json({ error: "invalid_name" }, 400);
-      if (passwort.length < 4) return json({ error: "password_too_short" }, 400);
+      if (passwort.length < 6) return json({ error: "password_too_short" }, 400);
       if (!frage || !antwort) return json({ error: "missing_security_question" }, 400);
 
       const { data: existing } = await supabase.from("nutzer").select("name").eq("name", name).maybeSingle();
@@ -103,6 +126,7 @@ Deno.serve(async (req) => {
     if (action === "login") {
       const name = String(body.name || "");
       const passwort = String(body.passwort || "");
+      if (await gesperrt(name, "login")) return json({ error: "gesperrt", minuten: SPERR_MINUTEN }, 429);
       const pwHash = await sha256(passwort);
       const { data } = await supabase
         .from("nutzer")
@@ -110,7 +134,11 @@ Deno.serve(async (req) => {
         .eq("name", name)
         .eq("passwort_hash", pwHash)
         .maybeSingle();
-      if (!data) return json({ error: "invalid_credentials" }, 401);
+      if (!data) {
+        if (NAMEN.includes(name)) await fehlversuch(name, "login");
+        return json({ error: "invalid_credentials" }, 401);
+      }
+      await versucheLoeschen(name, "login");
 
       const token = randomToken();
       const gueltigBis = new Date(Date.now() + SESSION_TAGE * 24 * 60 * 60 * 1000).toISOString();
@@ -141,7 +169,8 @@ Deno.serve(async (req) => {
       const name = String(body.name || "");
       const antwort = String(body.antwort || "").trim().toLowerCase();
       const neuesPasswort = String(body.neues_passwort || "");
-      if (neuesPasswort.length < 4) return json({ error: "password_too_short" }, 400);
+      if (neuesPasswort.length < 6) return json({ error: "password_too_short" }, 400);
+      if (await gesperrt(name, "reset")) return json({ error: "gesperrt", minuten: SPERR_MINUTEN }, 429);
 
       const { data } = await supabase
         .from("nutzer")
@@ -149,8 +178,11 @@ Deno.serve(async (req) => {
         .eq("name", name)
         .maybeSingle();
       if (!data || data.sicherheitsantwort_hash !== (await sha256(antwort))) {
+        if (NAMEN.includes(name)) await fehlversuch(name, "reset");
         return json({ error: "wrong_answer" }, 401);
       }
+      await versucheLoeschen(name, "reset");
+      await versucheLoeschen(name, "login");
       await supabase.from("nutzer").update({ passwort_hash: await sha256(neuesPasswort) }).eq("name", name);
       await supabase.from("sessions").delete().eq("name", name);
       return json({ ok: true });
