@@ -846,7 +846,7 @@ async function loadPinnwand(){
       const d = new Date(m.created_at);
       zeit = d.toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"}) + " · " + d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
     }catch{}
-    const kannLoeschen = m.name === state.user;
+    const kannLoeschen = m.name === state.user || !CHILD_NAMES.includes(state.user); // Eltern dürfen moderieren
     return `<div class="pin-bubble" style="border-left-color:${farbe}">
       <span class="pin-name" style="color:${farbe}">${esc(m.name)}</span><span class="pin-time">${zeit}</span>
       ${kannLoeschen?`<button class="pin-del" data-del="${m.id}" aria-label="Nachricht löschen">🗑</button>`:""}
@@ -1100,7 +1100,7 @@ function renderStundenplan(){
     <div class="card" style="margin-top:14px;">
       <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px;">
         <span class="muted" style="font-size:.85rem;">${esc(stundenplanKlasse)}</span>
-        <button class="btn secondary small" id="editStundenplanBtn">✏️ Ändern</button>
+        ${(!CHILD_NAMES.includes(state.user) || state.user===cur) ? `<button class="btn secondary small" id="editStundenplanBtn">✏️ Ändern</button>` : ""}
       </div>
       <div class="sp-grid">${gridRows}</div>
     </div>
@@ -1282,6 +1282,9 @@ function renderBus(){
 }
 
 /* -------------------- FERIEN -------------------- */
+// "YYYY-MM-DD" als lokales Datum (Mitternacht Berliner Zeit) – new Date("YYYY-MM-DD") wäre UTC und
+// läge in Deutschland bei 01:00/02:00 Uhr, wodurch der erste Ferientag noch nicht als Ferien zählte.
+function datumLokal(s){ const [y,m,d] = String(s).split("-").map(Number); return new Date(y, m-1, d); }
 function tageBisFerien(heute, ferienStart, stunde){
   let von = new Date(heute);
   if(stunde>=15) von.setDate(von.getDate()+1);
@@ -1292,7 +1295,7 @@ function tageBisFerien(heute, ferienStart, stunde){
 }
 function naechsteFerien(){
   const heute = new Date(); heute.setHours(0,0,0,0);
-  for(const f of FERIEN_LIST){ if(new Date(f.end) >= heute) return f; }
+  for(const f of FERIEN_LIST){ if(datumLokal(f.end) >= heute) return f; }
   return null;
 }
 function renderFerien(){
@@ -1300,7 +1303,7 @@ function renderFerien(){
   const nf = naechsteFerien();
   let countdown = "";
   if(nf){
-    const start = new Date(nf.start), end = new Date(nf.end);
+    const start = datumLokal(nf.start), end = datumLokal(nf.end);
     if(start<=heute && heute<=end){
       const tageNoch = Math.round((end-heute)/86400000);
       countdown = `<div class="countdown-box">
@@ -1326,8 +1329,8 @@ function renderFerien(){
   }
 
   // Abgelaufene Ferien (Ende liegt vor heute) werden hier gar nicht erst aufgeführt.
-  const list = FERIEN_LIST.filter(f=>new Date(f.end) >= heute).map(f=>{
-    const start=new Date(f.start), end=new Date(f.end);
+  const list = FERIEN_LIST.filter(f=>datumLokal(f.end) >= heute).map(f=>{
+    const start=datumLokal(f.start), end=datumLokal(f.end);
     const tage = Math.round((end-start)/86400000)+1;
     let badge="";
     if(start<=heute && heute<=end){ badge=`<span class="fi-badge" style="background:var(--grad-main);color:#fff;">🎉 jetzt!</span>`; }
@@ -1462,7 +1465,11 @@ async function sendSchulBuddy(frage){
   const bildIdx = state.sbHistory.map(m=>!!m.bild).lastIndexOf(true);
   let start = Math.max(0, state.sbHistory.length - MAX_HISTORY_TO_API);
   if(bildIdx >= 0 && bildIdx < start) start = bildIdx;
-  const verlauf = state.sbHistory.slice(start).map((m,i)=>({role:m.role, content:m.content, ...(start+i===bildIdx ? {bild:m.bild} : {})}));
+  // Die KI verlangt, dass der Verlauf mit einer Nachricht des Kindes beginnt – sonst bricht der Chat nach ~8 Fragen ab.
+  while(start < state.sbHistory.length-1 && state.sbHistory[start].role!=="user") start++;
+  const verlauf = state.sbHistory.slice(start)
+    .map((m,i)=>({role:m.role, content:m.content, ...(start+i===bildIdx ? {bild:m.bild} : {})}))
+    .filter(m=>!(m.role==="assistant" && String(m.content).startsWith("⚠️ Da ist leider"))); // eigene Fehlermeldungen nicht an die KI schicken
   const r = await api("schulbuddy_chat", {system: systemPrompt, history: verlauf});
   if(r.answer){ state.sbHistory.push({role:"assistant", content:r.answer}); }
   else{
@@ -2131,7 +2138,6 @@ function attachVkEvents(){
    ========================================================================= */
 // Lädt die Daten für eine View nach (von goto() und vom Browser-Zurück/Vor via popstate geteilt).
 function loadViewData(view){
-  if(view==="start"){ loadDashboard(); loadPinnwand(); }
   if(view==="klausuren" && !state.klausurenLoaded) loadKlausuren();
   if(view==="stundenplan" && state.stundenplanChild){
     stundenplanLoading = true; render();

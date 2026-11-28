@@ -162,8 +162,8 @@ Deno.serve(async (req) => {
     const isKind = CHILD_NAMES.includes(user);
 
     if (action === "dashboard") {
-      const heute = new Date();
-      heute.setHours(0, 0, 0, 0);
+      // „heute“ nach Berliner Zeit – der Server läuft in UTC, sonst stimmt die Warnung zwischen 0 und 1/2 Uhr nicht.
+      const heute = new Date(new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }) + "T00:00:00Z");
       const { data } = await supabase.from("klausuren").select("*");
       const warnungen = (data || [])
         .map((k) => {
@@ -205,7 +205,12 @@ Deno.serve(async (req) => {
     if (action === "klausur_update") {
       const id = body.id;
       let child = String(body.child || "");
-      if (isKind) child = user;
+      if (isKind) {
+        child = user;
+        // Kinder dürfen nur eigene Klausuren bearbeiten
+        const { data: alt } = await supabase.from("klausuren").select("child").eq("id", id).maybeSingle();
+        if (!alt || alt.child !== user) return json({ error: "forbidden" }, 403);
+      }
       const { error } = await supabase
         .from("klausuren")
         .update({
@@ -238,6 +243,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "kind_info_set") {
+      if (isKind && body.child !== user) return json({ error: "forbidden" }, 403);
       const { error } = await supabase
         .from("kinder_info")
         .upsert({ child: body.child, klasse: body.klasse });
@@ -255,7 +261,12 @@ Deno.serve(async (req) => {
       const { id, child, tag, stunde, fach } = body as {
         id?: number; child: string; tag: string; stunde: number; fach: string;
       };
+      if (isKind && child !== user) return json({ error: "forbidden" }, 403);
       if (id) {
+        if (isKind) {
+          const { data: zeile } = await supabase.from("stundenplaene").select("child").eq("id", id).maybeSingle();
+          if (!zeile || zeile.child !== user) return json({ error: "forbidden" }, 403);
+        }
         const { error } = await supabase.from("stundenplaene").update({ fach }).eq("id", id);
         if (error) return json({ error: "db_error" }, 500);
       } else {
@@ -283,7 +294,9 @@ Deno.serve(async (req) => {
     }
 
     if (action === "pinnwand_delete") {
-      const { error } = await supabase.from("nachrichten").delete().eq("id", body.id);
+      let q = supabase.from("nachrichten").delete().eq("id", body.id);
+      if (isKind) q = q.eq("name", user); // Kinder nur eigene Nachrichten, Eltern auch fremde (Moderation)
+      const { error } = await q;
       if (error) return json({ error: "db_error" }, 500);
       return json({ ok: true });
     }
