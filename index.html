@@ -22,7 +22,7 @@
   --grad-cyan: linear-gradient(135deg, #22d3ee, #6366f1);
   --grad-amber: linear-gradient(135deg, #fbbf24, #fb7185);
   --grad-green: linear-gradient(135deg, #34d399, #22d3ee);
-  --papa:#38bdf8; --mama:#c084fc; --mila:#fb7185; --jojo:#ff5d5d; --mikko:#4ade80;
+  --papa:#38bdf8; --mama:#c084fc; --mila:#ec4899; --jojo:#ef4444; --mikko:#16a34a;
   --radius:20px; --radius-sm:14px;
   --shadow: 0 10px 30px rgba(0,0,0,.45);
 }
@@ -408,9 +408,9 @@ const NAMEN = ["Papa","Mama","Mila","Jojo","Mikko"];
 const CHILDREN = {
   Papa:  {hex:"#38bdf8", emoji:"👴🏻"},
   Mama:  {hex:"#c084fc", emoji:"👩"},
-  Mila:  {hex:"#fb7185", emoji:"🎀"},
-  Jojo:  {hex:"#ff5d5d", emoji:"🔥"},
-  Mikko: {hex:"#4ade80", emoji:"⚡"},
+  Mila:  {hex:"#ec4899", emoji:"🎀"},  // pink
+  Jojo:  {hex:"#ef4444", emoji:"🔥"},  // rot
+  Mikko: {hex:"#16a34a", emoji:"⚡"},  // dunkelgrün
 };
 const CHILD_NAMES = ["Mila","Jojo","Mikko"];
 const SUBJECTS = ["Englisch","Französisch","Mathematik","Deutsch","Musik","Biologie","Chemie","Kunst","Philosophie","Geschichte","Physik","Spanisch","WiPo","Geografie","Sport","Religion","Informatik","Demokratie","Freistunde"];
@@ -921,7 +921,7 @@ function renderKlausuren(){
     const dow = (startOffset + d - 1) % 7;
     const isToday = iso === todayIso;
     const evs = byDate[iso] || [];
-    const dots = evs.slice(0,3).map(k=>`<span class="dot" style="background:${k.color||'#999'}"></span>`).join("");
+    const dots = evs.slice(0,3).map(k=>`<span class="dot" style="background:${CHILDREN[k.child]?.hex||k.color||'#999'}"></span>`).join("");
     cells += `<div class="cal-cell ${isToday?'today':''} ${dow>=5?'weekend':''}" data-date="${iso}">
       <div>${d}</div><div style="display:flex;gap:2px;">${dots}</div>
     </div>`;
@@ -936,7 +936,7 @@ function renderKlausuren(){
         const fach = k.titel && k.titel.includes("\n") ? k.titel.split("\n").pop() : k.titel;
         const datum = new Date(k.start_date).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"});
         return `<div class="klausur-list-item" data-edit="${k.id}">
-          <span class="badge" style="background:${k.color||'#888'}">${esc(k.child||'')}</span>
+          <span class="badge" style="background:${CHILDREN[k.child]?.hex||k.color||'#888'}">${esc(k.child||'')}</span>
           <span class="fach">${esc(fach||'')}</span>
           <span class="datum">${datum}</span>
         </div>`;
