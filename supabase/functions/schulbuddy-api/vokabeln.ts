@@ -520,7 +520,7 @@ export async function handleVokabeln(
     });
     if (!resp.ok) return json({ error: "anthropic_error", detail: await resp.text() }, 502);
     const data = await resp.json();
-    const text = String(data?.content?.[0]?.text || "");
+    const text = (data?.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
     let liste: any[] = [];
     try { liste = JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1)); } catch { /* unten behandelt */ }
     const paare = (Array.isArray(liste) ? liste : [])
@@ -530,7 +530,12 @@ export async function handleVokabeln(
         sprache, niveau: "ki", wort_de: p.de.trim().slice(0, 80), wort_fremd: p.fremd.trim().slice(0, 80),
         klasse, thema, quelle: "ki_eigen", besitzer: kind, erstellt_von: user,
       }));
-    if (paare.length < 4) return json({ error: "ki_antwort_unbrauchbar" }, 502);
+    if (paare.length < 4) {
+      return json({
+        error: "ki_antwort_unbrauchbar",
+        detail: { stop: data?.stop_reason, bloecke: (data?.content || []).map((b: any) => b.type), anfang: text.slice(0, 200) },
+      }, 502);
+    }
     const { error } = await supabase.from("quiz_vokabeln").insert(paare);
     if (error) return json({ error: "db_error", detail: error.message }, 500);
     return json({ ok: true, anzahl: paare.length, beispiele: paare.slice(0, 3).map((p) => `${p.wort_de} = ${p.wort_fremd}`) });

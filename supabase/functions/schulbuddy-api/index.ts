@@ -329,7 +329,7 @@ Deno.serve(async (req) => {
         return json({ error: "anthropic_error", detail: errText }, 502);
       }
       const data = await resp.json();
-      const answer = data?.content?.[0]?.text || "";
+      const answer = (data?.content || []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("").trim();
       return json({ answer });
     }
 
