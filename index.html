@@ -454,7 +454,7 @@ const FERIEN_LIST = [
 
 const FAECHER = {
   Mathematik:{icon:"🧮",color:"#a78bfa",topics:["Bruchrechnung","Gleichungen","Funktionen","Geometrie","Pythagoras","Wahrscheinlichkeit","Trigonometrie","Differentialrechnung","Integralrechnung","Vektorrechnung","Stochastik","Analytische Geometrie"],
-    prompt:"Du bist ein cooler Mathe-Assistent fuer Gymnasiasten (Level: {level}). Frech und jugendlich, aber paedagogisch: zeige NIE einfach die Loesung, sondern erklaere den Denkweg Schritt fuer Schritt. Stelle Rueckfragen, gib Tipps. Passe Erklaerungen ans Level an. Nutze LaTeX-Notation fuer Formeln wo sinnvoll. Antworte auf Deutsch."},
+    prompt:"Du bist ein cooler Mathe-Assistent fuer Gymnasiasten (Level: {level}). Frech und jugendlich, aber paedagogisch: zeige NIE einfach die Loesung, sondern erklaere den Denkweg Schritt fuer Schritt. Stelle Rueckfragen, gib Tipps. Passe Erklaerungen ans Level an. Schreibe Formeln als einfachen Text (z. B. 3x + 7 = 22, x², ½), kein LaTeX. Antworte auf Deutsch."},
   Deutsch:{icon:"📖",color:"#f472b6",topics:["Erörterung","Sachtextanalyse","Gedichtanalyse","Dramenanalyse","Grammatik","Rechtschreibung","Kreatives Schreiben","Präsentation","Sprachgeschichte"],
     prompt:"Du bist ein hilfreicher Deutsch-Assistent fuer Gymnasiasten (Level: {level}). Motivierend und paedagogisch. Schreibe keine fertigen Aufsaetze oder Analysen, sondern erklaere Aufbau, Argumentation und Stilmittel. Gib konkrete Hinweise und Beispiele. Antworte auf Deutsch."},
   Englisch:{icon:"📘",color:"#38bdf8",topics:["Grammatik","Vokabeln","Essay schreiben","Reading Comprehension","Literaturanalyse","Mediation","Bewerbungsschreiben","Speaking"],
@@ -1350,6 +1350,18 @@ function fotoInputsVerbinden(prefix, onBild, maxSeite){
 }
 const FOTO_TUTOR_HINWEIS = "\nWenn ein Foto (z. B. ein Arbeitsblatt) dabei ist: Lies die Aufgaben sorgfältig, sag kurz, worum es geht, und hilf Schritt für Schritt mit Tipps und Denkanstößen – keine fertigen Lösungen. Ist etwas unleserlich, frag nach.";
 
+// KI-Antworten lesbar machen: **fett** und Überschriften umsetzen, LaTeX-Reste ($…$, \cdot …) in Klartext wandeln.
+function botFormat(t){
+  let s = esc(t)
+    .replace(/\$\$([\s\S]+?)\$\$/g, "$1").replace(/\$([^$\n]+?)\$/g, "$1")
+    .replace(/\\cdot/g, "·").replace(/\\times/g, "×").replace(/\\div/g, ":").replace(/\\quad/g, "  ")
+    .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, "($1)/($2)").replace(/\\(?:text|mathrm)\{([^}]*)\}/g, "$1")
+    .replace(/\\sqrt\{([^}]*)\}/g, "√($1)").replace(/\^2/g, "²").replace(/\^3/g, "³")
+    .replace(/\\(left|right)/g, "").replace(/\\,/g, " ");
+  s = s.replace(/^#{1,4}\s*(.+)$/gm, "<b>$1</b>").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[\s(])\*([^*\n]+?)\*(?=[\s).,!?:]|$)/g, "$1<i>$2</i>");
+  return s;
+}
+
 /* -------------------- SCHULBUDDY -------------------- */
 function renderSchulBuddy(){
   if(!state.sbFach){
@@ -1373,7 +1385,7 @@ function renderSchulBuddy(){
     </div>`;
   }
   const info = FAECHER[state.sbFach];
-  const chatHtml = state.sbHistory.map(m=>`<div class="chat-msg ${m.role==='user'?'user':'bot'}">${m.bildUrl?`<img src="${m.bildUrl}" alt="Foto">`:""}${esc(m.content)}</div>`).join("");
+  const chatHtml = state.sbHistory.map(m=>`<div class="chat-msg ${m.role==='user'?'user':'bot'}">${m.bildUrl?`<img src="${m.bildUrl}" alt="Foto">`:""}${m.role==='user'?esc(m.content):botFormat(m.content)}</div>`).join("");
   const begruessung = !state.sbHistory.length ? `<div class="info-box">${BEGRUESSUNG[state.sbFach]||'Hey! Womit kann ich dir helfen?'}<br><span style="font-size:.78rem;opacity:.85;">📷 Tipp: Fotografier dein Arbeitsblatt – ich gebe dir Denkanstöße dazu.</span></div>` : "";
   const vorschau = state.sbBild ? `<div class="foto-vorschau"><img src="${state.sbBild.dataUrl}" alt="Foto-Vorschau"><span>Foto wird mit deiner nächsten Frage geschickt.</span><button class="btn ghost small" id="sbBildWeg" aria-label="Foto entfernen">✕</button></div>` : "";
   return `
