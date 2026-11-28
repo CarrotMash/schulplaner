@@ -1491,13 +1491,13 @@ function zeigeNeuigkeiten(){
     punkt("🏆","Die Vokabel-Arena ist eröffnet!", `Hunderte Vokabeln für ${sprachen}, passend zu deiner Klasse. Kurze Runden mit 10 Wörtern – ideal für zwischendurch.`),
     punkt("⚡","XP sammeln & aufleveln", "Jede richtige Antwort bringt XP, Kombos geben extra. Steig vom 🐣 Vokabel-Küken bis zur 👑 Polyglott-Legende auf!"),
     punkt("🔥","Halte deine Flamme am Leben", "Eine Runde pro Tag – und deine Serie wächst. Nach 3, 7, 14 und 30 Tagen gibt's Bonus-Münzen."),
-    punkt("🪙","Münzen gegen echte Belohnungen", "Löse deine Münzen im Belohnungs-Shop ein – zum Beispiel für Extra-Bildschirmzeit oder einen Spieleabend, bei dem du das Spiel aussuchst. 😎"),
+    punkt("🪙","Münzen gegen echte Belohnungen", "Sammle Münzen und löse sie im Belohnungs-Shop ein. Welche Belohnungen es gibt, legt ihr gemeinsam als Familie fest – überleg dir schon mal Ideen! 😎"),
     punkt("🏁","Familien-Rangliste", "Wer sammelt diese Woche die meisten XP? Der Wochensieger trägt die 👑 Krone. Es zählt Fleiß – nicht, wer älter ist."),
     punkt("📷","Foto statt Abtippen", "Fotografier eine Seite aus deinem Vokabelheft – die KI liest die Wörter ab und fragt dich sofort ab. Klappt auch mit Arbeitsblättern im KI-Tutor!"),
   ].join("") : [
     punkt("🏆","Neu: die Vokabel-Arena", "Vokabeltrainer für Mila (Englisch, Französisch, Spanisch), Jojo und Mikko (Englisch, Französisch) – mit Wiederholung nach dem Karteikasten-Prinzip."),
     punkt("🔥","Motivation eingebaut", "XP, Level, Tages-Serien, 15 Abzeichen und eine Wochen-Rangliste, die Fleiß belohnt."),
-    punkt("🛍️","Ihr bestimmt die Belohnungen", "Im Shop legt ihr fest, was die Münzen wert sind. Wünsche erscheinen auf der Pinnwand – ihr gebt frei oder lehnt ab (Münzen kommen dann zurück). Drei Beispiele sind schon angelegt."),
+    punkt("🛍️","Ihr bestimmt die Belohnungen", "Im Shop legt ihr fest, was die Münzen wert sind. Am besten legt ihr die Belohnungen gemeinsam mit den Kindern fest – Texte und Preise lassen sich jederzeit ändern. Wünsche erscheinen auf der Pinnwand, ihr gebt frei oder lehnt ab (Münzen kommen dann zurück)."),
     punkt("📊","Fortschritt im Blick", "In der Arena seht ihr je Kind und Sprache: geübte und gemeisterte Wörter, Serie und Münzen."),
     punkt("📷","Fotos auswerten lassen", "Arbeitsblatt im KI-Tutor fotografieren (Tipps statt Lösungen) oder eine Vokabelheft-Seite in der Arena – die Wörter landen direkt in einer Lernliste. Fotos werden nicht gespeichert."),
   ].join("");
@@ -1539,7 +1539,8 @@ let vk = {
   screen:"home",          // home | runde | ergebnis
   runde:null, idx:0, antworten:[], fb:null, kette:0, gewaehlt:null, sende:false,
   ergebnis:null, offeneSprache:null, elternKind:"Mila",
-  letzteListe:null,       // zuletzt gespeicherte eigene Liste -> „Jetzt abfragen“
+  letzteListe:null,
+  bearbeite:null,         // id der Belohnung, die gerade bearbeitet wird (Elternansicht)       // zuletzt gespeicherte eigene Liste -> „Jetzt abfragen“
 };
 
 /* Antwortprüfung – identisch zur Edge Function (dort zählt sie verbindlich) */
@@ -1782,9 +1783,16 @@ function renderVkEltern(){
   }).join("");
   const rang = d.rangliste.liste.map((r,i)=>`<div class="vk-rang"><span class="pl">${r.wocheXp?["🥇","🥈","🥉"][i]:"·"}</span>
     <span class="nm" style="color:${CHILDREN[r.name].hex}">${esc(r.name)}${r.krone?" 👑":""}</span><span class="muted" style="font-size:.75rem;">${r.runden} Runden</span><span class="xp">${r.wocheXp} XP</span></div>`).join("");
-  const belohnungen = d.belohnungen.map(b=>`<div class="vk-shop" style="${b.aktiv?"":"opacity:.45"}"><span class="e">${esc(b.emoji)}</span>
+  const belohnungen = d.belohnungen.map(b=> vk.bearbeite===b.id ? `
+    <form class="vk-edit" data-vk-edit-form="${b.id}" style="padding:10px 0;border-bottom:1px solid var(--border);">
+      <div class="row"><input name="emoji" maxlength="4" value="${esc(b.emoji)}" style="flex:0 0 58px;text-align:center;" aria-label="Symbol">
+        <input name="titel" maxlength="60" value="${esc(b.titel)}" required aria-label="Text der Belohnung"></div>
+      <div class="row" style="margin-top:8px;"><input name="kosten" type="number" min="1" value="${b.kosten}" required aria-label="Preis in Münzen">
+        <button class="btn small" type="submit">💾 Speichern</button>
+        <button class="btn ghost small" type="button" data-vk-edit-abbruch>Abbrechen</button></div>
+    </form>` : `<div class="vk-shop" style="${b.aktiv?"":"opacity:.45"}"><span class="e">${esc(b.emoji)}</span>
     <span class="t">${esc(b.titel)}<small>${b.kosten} 🪙${b.aktiv?"":" · deaktiviert"}</small></span>
-    <button class="btn ghost small" data-vk-preis="${b.id}" data-vk-kosten="${b.kosten}" aria-label="Preis ändern">✏️</button>
+    <button class="btn ghost small" data-vk-bearbeiten="${b.id}" aria-label="Belohnung bearbeiten">✏️</button>
     <button class="btn ghost small" data-vk-aktiv="${b.id}" data-vk-wert="${b.aktiv?0:1}">${b.aktiv?"Aus":"An"}</button></div>`).join("");
   const kind = vk.elternKind;
   const sprachOpt = (d.sprachenProKind[kind]||[]).map(s=>`<option value="${s}">${VK_SPRACHEN[s].icon} ${VK_SPRACHEN[s].name}</option>`).join("");
@@ -1957,10 +1965,20 @@ function attachVkEvents(){
   document.querySelectorAll("[data-vk-aktiv]").forEach(b=>b.onclick = ()=>withPending(b, async ()=>{
     await api("vk_belohnung_speichern", {id:b.dataset.vkAktiv, aktiv: b.dataset.vkWert==="1"}); await loadVk();
   }));
-  document.querySelectorAll("[data-vk-preis]").forEach(b=>b.onclick = async ()=>{
-    const neu = prompt("Neuer Preis in Münzen:", b.dataset.vkKosten);
-    if(!neu || !(Number(neu)>0)) return;
-    await api("vk_belohnung_speichern", {id:b.dataset.vkPreis, kosten:Number(neu)}); await loadVk();
+  document.querySelectorAll("[data-vk-bearbeiten]").forEach(b=>b.onclick = ()=>{
+    vk.bearbeite = Number(b.dataset.vkBearbeiten); render();
+    const f = document.querySelector(`[data-vk-edit-form="${vk.bearbeite}"] input[name="titel"]`); if(f) f.focus();
+  });
+  document.querySelectorAll("[data-vk-edit-abbruch]").forEach(b=>b.onclick = ()=>{ vk.bearbeite=null; render(); });
+  document.querySelectorAll("[data-vk-edit-form]").forEach(f=>f.onsubmit = (e)=>{
+    e.preventDefault(); const fd=new FormData(f);
+    const titel=String(fd.get("titel")||"").trim(), kosten=Number(fd.get("kosten"));
+    if(!titel || !(kosten>0)){ showToast("❌ Bitte Text und Preis angeben"); return; }
+    withPending(f.querySelector('button[type="submit"]'), async ()=>{
+      const r = await api("vk_belohnung_speichern", {id:Number(f.dataset.vkEditForm), titel, kosten, emoji:String(fd.get("emoji")||"").trim()||"🎁"});
+      if(r.error){ showToast("❌ Speichern fehlgeschlagen"); return; }
+      showToast("✅ Belohnung geändert"); vk.bearbeite=null; await loadVk();
+    });
   });
   const bf = $("vkBelohnungForm");
   if(bf) bf.onsubmit = (e)=>{ e.preventDefault(); const fd=new FormData(bf);
