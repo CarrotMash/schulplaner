@@ -969,6 +969,9 @@ function renderKlausuren(){
         ${fachChipGridHtml(istKind ? state.user : (state.quickAddChild || CHILD_NAMES[0]), null, "newFachInput")}
         <label>Notiz</label>
         <input type="text" name="note" placeholder="optional">
+        ${istKind
+          ? `<div class="info-box" style="margin-top:12px;font-size:.8rem;">🪙 <b>+5 Münzen</b> für jede Klausur, jeden Test oder jede andere Prüfung, die du selbst einträgst – sobald Papa oder Mama die Eintragung bestätigt haben.</div>`
+          : `<div class="muted" style="margin-top:10px;font-size:.74rem;">🪙 Tragen die Kinder Prüfungen selbst ein, bekommen sie nach eurer Bestätigung in der Vokabel-Arena 5 Münzen. Für Einträge der Eltern gibt es keinen Bonus.</div>`}
         <div class="row" style="margin-top:14px;">
           <button class="btn" type="submit">💾 Speichern</button>
           <button class="btn secondary" type="button" id="cancelNewKlausur">✕</button>
@@ -1476,50 +1479,93 @@ async function sendSchulBuddy(frage){
   const box2 = document.getElementById("chatBox"); if(box2) box2.scrollTop = box2.scrollHeight;
 }
 
-/* -------------------- „WAS IST NEU?“-POPUP --------------------
-   Erscheint einmal pro Person (gemerkt im Browser). Für die nächste Neuigkeit NEU_VERSION hochzählen. */
-const NEU_VERSION = "2026-11-arena";
+/* -------------------- „WAS IST NEU?“-POPUP & SPIELREGELN --------------------
+   Das Popup erscheint einmal pro Person (gemerkt im Browser). Für eine neue Ankündigung NEU_VERSION ändern.
+   Die Spielregeln sind jederzeit über „📖 Spielregeln“ in der Vokabel-Arena abrufbar. */
+const NEU_VERSION = "2026-11-arena-v2";
+
+function spielregelnHtml(istKind, name){
+  const punkt = (ic, titel, text)=>`<div class="neu-punkt"><span class="ic">${ic}</span><span><b>${titel}</b><div>${text}</div></span></div>`;
+  const abschnitt = (t)=>`<div class="eyebrow" style="margin:14px 0 2px;">${t}</div>`;
+  const sprachen = {Mila:"Englisch, Französisch und Spanisch", Jojo:"Englisch und Französisch", Mikko:"Englisch und Französisch"}[name];
+  const verdienen = [
+    punkt("⚡","Erfahrungspunkte (XP)", "Pro richtiger Antwort 10 XP (angekreuzt) bzw. 15 XP (getippt, 12 bei kleinem Fehler). Extra: +10 für 5 richtige in Folge, +20 für eine fertige Runde, +30 wenn alles richtig ist. XP bestimmen Level und Wochen-Rangliste."),
+    punkt("🪙","Münzen", "1 Münze pro richtiger Antwort, +3 für eine fertige Runde, +5 wenn alles richtig ist – höchstens 80 am Tag aus Runden. Dazu kommen Boni (siehe unten)."),
+    punkt("⬆️","Level", "Je mehr XP, desto höher dein Level – vom 🐣 Vokabel-Küken bis zur 👑 Polyglott-Legende. Jeder Aufstieg bringt <b>Level × 10 Münzen</b> (Level 5 = 50 🪙) und schaltet Belohnungen frei, die erst ab einem Level erhältlich sind (🔒)."),
+    punkt("🎁","Bonus-Münzen", "🔥 Tages-Serie: nach 3 / 7 / 14 / 30 Tagen am Stück +10 / 25 / 50 / 100 · 🎖️ jedes neue Abzeichen +20 · 📅 jede selbst eingetragene Klausur oder Prüfung +5 (sobald Papa oder Mama bestätigt haben)."),
+  ].join("");
+  return istKind ? [
+    abschnitt("So funktioniert's"),
+    punkt("🏆","Lernrunden", `In der Vokabel-Arena lernst du ${sprachen} – passend zu deiner Klasse. Eine Runde hat 10 Wörter. Neue Wörter kreuzt du an, gut bekannte tippst du ein. Falsche Wörter kommen bald wieder, sichere immer seltener. Nach 4× richtig in Folge ist ein Wort ⭐ gemeistert.`),
+    punkt("🔥","Tages-Serie", "Schaffst du jeden Tag mindestens eine komplette Runde, wächst deine Flamme. Einen Tag ausgelassen? Dann startet sie wieder bei 1."),
+    abschnitt("Punkte & Münzen"),
+    verdienen,
+    abschnitt("Belohnungen"),
+    punkt("🛍️","Belohnungs-Shop", "Welche Belohnungen es gibt und was sie kosten, legt ihr gemeinsam als Familie fest. Beim Einlösen werden die Münzen abgezogen, Papa oder Mama geben dann frei. Lehnen sie ab, bekommst du die Münzen zurück. Sparen lohnt sich – die großen Belohnungen gibt's erst ab einem höheren Level."),
+    abschnitt("Gut zu wissen"),
+    punkt("🙋","„Ich hatte recht“", "Deine getippte Antwort stimmt auch (z. B. ein anderes Wort mit gleicher Bedeutung), wurde aber als falsch gewertet? Melde sie nach der Runde – erkennen Papa oder Mama sie an, bekommst du +15 XP und +1 🪙."),
+    punkt("📷","Fotos", "Fotografier eine Seite aus deinem Vokabelheft – die KI liest die Wörter ab und fragt dich danach ab. Eigene Listen zählen genauso für Punkte. Im KI-Tutor kannst du Arbeitsblätter fotografieren und bekommst Tipps (keine fertigen Lösungen)."),
+    punkt("👨‍👩‍👧","Familien-Stand & Rangliste", "Alle sehen Level, XP, Münzen und Serie von allen. In der Wochen-Rangliste zählen die XP seit Montag – es gewinnt, wer am fleißigsten ist, nicht wer älter ist. Der Wochensieger trägt die 👑 Krone."),
+  ].join("") : [
+    abschnitt("Worum es geht"),
+    punkt("🏆","Vokabel-Arena", "Vokabeltrainer für Mila (Englisch, Französisch, Spanisch), Jojo und Mikko (Englisch, Französisch), passend zur Klasse. Runden à 10 Wörter, Wiederholung nach dem Karteikasten-Prinzip: Falsches kommt bald wieder, Sicheres immer seltener."),
+    abschnitt("Was die Kinder verdienen"),
+    verdienen,
+    abschnitt("Eure Aufgaben (alles in der Vokabel-Arena)"),
+    punkt("🎁","Wünsche freigeben", "Löst ein Kind eine Belohnung ein, erscheint sie unter „Offene Wünsche“ und auf der Pinnwand. ✅ freigeben oder ❌ ablehnen – bei Ablehnung gehen die Münzen zurück."),
+    punkt("📅","Klausuren bestätigen", "Trägt ein Kind eine Prüfung selbst ein, wartet ein Bonus von 5 🪙 auf eure Bestätigung. Für eure eigenen Einträge gibt es keinen Bonus."),
+    punkt("🙋","Einsprüche prüfen", "Meint ein Kind, eine als falsch gewertete Antwort stimmt auch, entscheidet ihr. Optional wird die Antwort künftig als Alternative akzeptiert."),
+    punkt("🛍️","Shop pflegen", "Symbol, Text, Preis und „ab Level“ jeder Belohnung lassen sich jederzeit ändern. Richtwert bei 1 Runde pro Tag: ca. 330 🪙 und Level 5 nach einer Woche, ca. 1.100 🪙 und Level 9 nach vier Wochen."),
+    abschnitt("Überblick"),
+    punkt("👨‍👩‍👧","Familien-Stand", "Level, XP, Münzen und Serie aller Kinder, dazu je Kind und Sprache geübte und gemeisterte Wörter. Fotos (Heftseiten, Arbeitsblätter) werden nur ausgewertet, nicht gespeichert."),
+  ].join("");
+}
+
+function zeigeModal({emoji, titel, untertitel, inhalt, knopf, knopfAktion, zweitKnopf, konfetti, beimSchliessen}){
+  const ov = document.createElement("div");
+  ov.className = "neu-overlay";
+  ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","neuTitel");
+  ov.innerHTML = `<div class="neu-box">
+    <div class="neu-kopf"><span class="gross">${emoji}</span><h2 id="neuTitel">${titel}</h2><p>${untertitel}</p></div>
+    <div class="neu-inhalt">${inhalt}</div>
+    <div class="neu-fuss"><button class="btn" id="neuLos">${knopf}</button>${zweitKnopf?`<button class="btn ghost" id="neuSpaeter">${zweitKnopf}</button>`:""}</div></div>`;
+  document.body.appendChild(ov);
+  if(konfetti) setTimeout(vkKonfetti, 250);
+  const zu = ()=>{ if(beimSchliessen) beimSchliessen(); ov.remove(); };
+  ov.querySelector("#neuLos").onclick = ()=>{ zu(); if(knopfAktion) knopfAktion(); };
+  if(zweitKnopf) ov.querySelector("#neuSpaeter").onclick = zu;
+  ov.addEventListener("click", (e)=>{ if(e.target===ov && !zweitKnopf) zu(); });
+  ov.querySelector("#neuLos").focus({preventScroll:true});
+  ov.querySelector(".neu-box").scrollTop = 0;
+}
+
 function zeigeNeuigkeiten(){
   const name = state.user;
   if(!name) return;
   const key = `schulbuddy_neu_${NEU_VERSION}_${name}`;
   try{ if(localStorage.getItem(key)) return; }catch(e){}
   const istKind = CHILD_NAMES.includes(name);
-  const sprachen = {Mila:"Englisch, Französisch und Spanisch", Jojo:"Englisch und Französisch", Mikko:"Englisch und Französisch"}[name];
-  const punkt = (ic, titel, text)=>`<div class="neu-punkt"><span class="ic">${ic}</span><span><b>${titel}</b><div>${text}</div></span></div>`;
-  const inhalt = istKind ? [
-    punkt("🏆","Die Vokabel-Arena ist eröffnet!", `Hunderte Vokabeln für ${sprachen}, passend zu deiner Klasse. Kurze Runden mit 10 Wörtern – ideal für zwischendurch.`),
-    punkt("⚡","XP sammeln & aufleveln", "Jede richtige Antwort bringt XP, Kombos geben extra. Steig vom 🐣 Vokabel-Küken bis zur 👑 Polyglott-Legende auf – jeder Levelaufstieg bringt Bonus-Münzen und schaltet besondere Belohnungen frei!"),
-    punkt("🔥","Halte deine Flamme am Leben", "Eine Runde pro Tag – und deine Serie wächst. Nach 3, 7, 14 und 30 Tagen gibt's Bonus-Münzen."),
-    punkt("🪙","Münzen gegen echte Belohnungen", "Sammle Münzen und löse sie im Belohnungs-Shop ein. Welche Belohnungen es gibt, legt ihr gemeinsam als Familie fest – überleg dir schon mal Ideen! 😎"),
-    punkt("🏁","Familien-Rangliste", "Wer sammelt diese Woche die meisten XP? Der Wochensieger trägt die 👑 Krone. Es zählt Fleiß – nicht, wer älter ist."),
-    punkt("📷","Foto statt Abtippen", "Fotografier eine Seite aus deinem Vokabelheft – die KI liest die Wörter ab und fragt dich sofort ab. Klappt auch mit Arbeitsblättern im KI-Tutor!"),
-  ].join("") : [
-    punkt("🏆","Neu: die Vokabel-Arena", "Vokabeltrainer für Mila (Englisch, Französisch, Spanisch), Jojo und Mikko (Englisch, Französisch) – mit Wiederholung nach dem Karteikasten-Prinzip."),
-    punkt("🔥","Motivation eingebaut", "XP, Level, Tages-Serien, 15 Abzeichen und eine Wochen-Rangliste, die Fleiß belohnt."),
-    punkt("🛍️","Ihr bestimmt die Belohnungen", "Im Shop legt ihr fest, was die Münzen wert sind. Am besten legt ihr die Belohnungen gemeinsam mit den Kindern fest – Texte und Preise lassen sich jederzeit ändern. Wünsche erscheinen auf der Pinnwand, ihr gebt frei oder lehnt ab (Münzen kommen dann zurück)."),
-    punkt("📊","Fortschritt im Blick", "In der Arena seht ihr je Kind und Sprache: geübte und gemeisterte Wörter, Serie und Münzen."),
-    punkt("📷","Fotos auswerten lassen", "Arbeitsblatt im KI-Tutor fotografieren (Tipps statt Lösungen) oder eine Vokabelheft-Seite in der Arena – die Wörter landen direkt in einer Lernliste. Fotos werden nicht gespeichert."),
-  ].join("");
-  const ov = document.createElement("div");
-  ov.className = "neu-overlay";
-  ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","neuTitel");
-  ov.innerHTML = `<div class="neu-box">
-    <div class="neu-kopf"><span class="gross">${istKind?"🚀":"✨"}</span>
-      <h2 id="neuTitel">${istKind?`Hey ${esc(name)}, es gibt was Neues!`:`Neu im SchulBuddy, ${esc(name)}`}</h2>
-      <p>${istKind?"Vokabeln lernen war noch nie so lohnend.":"Vokabeln lernen mit Belohnungssystem – kurz erklärt."}</p></div>
-    <div class="neu-inhalt">${inhalt}</div>
-    <div class="neu-fuss">
-      <button class="btn" id="neuLos">${istKind?"🏆 Ab in die Arena – erste Runde starten!":"🛍️ Belohnungen jetzt festlegen"}</button>
-      <button class="btn ghost" id="neuSpaeter">Später</button>
-    </div></div>`;
-  document.body.appendChild(ov);
-  if(istKind) setTimeout(vkKonfetti, 250);
-  const zu = ()=>{ try{ localStorage.setItem(key, "1"); }catch(e){} ov.remove(); };
-  ov.querySelector("#neuLos").onclick = ()=>{ zu(); goto("vokabeln"); };
-  ov.querySelector("#neuSpaeter").onclick = zu;
-  ov.querySelector("#neuLos").focus({preventScroll:true});
-  ov.querySelector(".neu-box").scrollTop = 0;
+  zeigeModal({
+    emoji: istKind ? "🚀" : "✨",
+    titel: istKind ? `Hey ${esc(name)}, willkommen in der Vokabel-Arena!` : `Neu im SchulBuddy, ${esc(name)}`,
+    untertitel: istKind ? "Vokabeln lernen, Punkte sammeln, Belohnungen holen – hier sind die Spielregeln."
+                        : "Vokabeltrainer mit Belohnungssystem – so funktioniert es.",
+    inhalt: spielregelnHtml(istKind, name) + `<div class="muted" style="font-size:.74rem;margin:12px 0 4px;text-align:center;">Die Spielregeln findest du jederzeit wieder in der Vokabel-Arena unter „📖 Spielregeln“.</div>`,
+    knopf: istKind ? "🏆 Ab in die Arena – erste Runde starten!" : "🏆 Zur Vokabel-Arena",
+    knopfAktion: ()=>goto("vokabeln"),
+    zweitKnopf: "Später",
+    konfetti: istKind,
+    beimSchliessen: ()=>{ try{ localStorage.setItem(key, "1"); }catch(e){} },
+  });
+}
+
+function zeigeSpielregeln(){
+  const istKind = CHILD_NAMES.includes(state.user);
+  zeigeModal({
+    emoji: "📖", titel: "Spielregeln der Vokabel-Arena",
+    untertitel: istKind ? "Wie du Punkte, Münzen und Belohnungen bekommst." : "Was die Kinder verdienen und was ihr dabei tut.",
+    inhalt: spielregelnHtml(istKind, state.user), knopf: "👍 Alles klar!",
+  });
 }
 
 /* -------------------- VOKABEL-ARENA -------------------- */
@@ -1596,7 +1642,8 @@ function renderVokabeln(){
   if(vk.screen==="runde" && vk.runde) return renderVkRunde();
   if(vk.screen==="ergebnis" && vk.ergebnis) return renderVkErgebnis();
   const d = vk.daten;
-  const kopf = `<div class="page-header"><div class="icon-badge" style="background:linear-gradient(135deg,#f59e0b,#ec4899)">🏆</div><h1>Vokabel-Arena</h1></div>`;
+  const kopf = `<div class="page-header"><div class="icon-badge" style="background:linear-gradient(135deg,#f59e0b,#ec4899)">🏆</div><h1>Vokabel-Arena</h1>
+    <button class="btn ghost small" data-vk-regeln style="margin-left:auto;width:auto;">📖 Spielregeln</button></div>`;
   if(!d) return kopf + (vk.fehler ? `<div class="error-box">❌ ${vkFehlerText(vk.fehler)}</div>` : `<div class="skel skel-block"></div><div class="skel skel-block"></div><div class="skel skel-block"></div>`);
   const p = d.profil;
   const [ , tEmoji, tName] = vkTitel(p.level);
@@ -1781,7 +1828,8 @@ function renderVkErgebnis(){
 }
 
 function renderVkEltern(){
-  const kopf = `<div class="page-header"><div class="icon-badge" style="background:linear-gradient(135deg,#f59e0b,#ec4899)">🏆</div><h1>Vokabel-Arena</h1></div>`;
+  const kopf = `<div class="page-header"><div class="icon-badge" style="background:linear-gradient(135deg,#f59e0b,#ec4899)">🏆</div><h1>Vokabel-Arena</h1>
+    <button class="btn ghost small" data-vk-regeln style="margin-left:auto;width:auto;">📖 Spielregeln</button></div>`;
   const d = vk.eltern;
   if(!d) return kopf + (vk.fehler ? `<div class="error-box">❌ ${vkFehlerText(vk.fehler)}</div>` : `<div class="skel skel-block"></div><div class="skel skel-block"></div>`);
   const offen = d.offen.length ? d.offen.map(e=>`<div class="vk-shop"><span class="e">${esc(e.emoji)}</span>
@@ -2047,6 +2095,7 @@ function attachVkEvents(){
       showToast(ok ? "✅ Anerkannt – Punkte gutgeschrieben" : "Abgelehnt"); await loadVk();
     });
   });
+  document.querySelectorAll("[data-vk-regeln]").forEach(b=>b.onclick = zeigeSpielregeln);
   document.querySelectorAll("[data-vk-kbonus-ok],[data-vk-kbonus-nein]").forEach(b=>b.onclick = ()=>withPending(b, async ()=>{
     const ok = !!b.dataset.vkKbonusOk, id = Number(b.dataset.vkKbonusOk || b.dataset.vkKbonusNein);
     const r = await api("vk_klausurbonus_bearbeiten", {id, status: ok ? "bestaetigt" : "abgelehnt"});
