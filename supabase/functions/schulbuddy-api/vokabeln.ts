@@ -141,7 +141,7 @@ function sichtbareWoerter(supabase: any, kind: string, sprache: string, klasse: 
 }
 async function fortschrittMap(supabase: any, kind: string): Promise<Map<string, any>> {
   const rows = await alle((von, bis) =>
-    supabase.from("vokabel_fortschritt").select("vokabel_id, box, faellig_am, richtig, falsch")
+    supabase.from("vokabel_fortschritt").select("vokabel_id, box, box_vorher, faellig_am, richtig, falsch")
       .eq("name", kind).order("vokabel_id").range(von, bis)
   );
   return new Map(rows.map((r: any) => [r.vokabel_id, r]));
@@ -181,7 +181,7 @@ async function rangliste(supabase: any, heute: string) {
   const vorwoche = plusTage(ws, -7);
   const seit = new Date(Date.now() - 16 * 86400000).toISOString();
   const logs = await alle((von, bis) =>
-    supabase.from("lern_log").select("name, xp, created_at").gte("created_at", seit).order("id").range(von, bis)
+    supabase.from("lern_log").select("name, xp, gesamt, created_at").gte("created_at", seit).order("id").range(von, bis)
   );
   const { data: profile } = await supabase.from("lern_profil").select("name, xp, streak, letzter_lerntag").in("name", KINDER);
   const pm = new Map((profile || []).map((p: any) => [p.name, p]));
@@ -191,7 +191,7 @@ async function rangliste(supabase: any, heute: string) {
   for (const l of logs) {
     if (!(l.name in woche)) continue;
     const d = berlinDatum(new Date(l.created_at));
-    if (d >= ws) { woche[l.name].xp += l.xp; woche[l.name].runden++; }
+    if (d >= ws) { woche[l.name].xp += l.xp; if (l.gesamt > 0) woche[l.name].runden++; }
     else if (d >= vorwoche) vor[l.name] += l.xp;
   }
   const maxVor = Math.max(...Object.values(vor));
@@ -259,6 +259,9 @@ export async function handleVokabeln(
     const { data: shop } = await supabase.from("belohnungen").select("id, titel, emoji, kosten").eq("aktiv", true).order("kosten");
     const { data: meine } = await supabase.from("einloesungen").select("id, titel, emoji, kosten, status, created_at")
       .eq("name", user).order("created_at", { ascending: false }).limit(10);
+    const { data: einsprueche } = await supabase.from("einsprueche").select("id, frage, loesung, antwort, sprache, status, created_at")
+      .eq("name", user).gte("created_at", new Date(Date.now() - 14 * 86400000).toISOString())
+      .order("created_at", { ascending: false }).limit(10);
     const { data: heuteLogs } = await supabase.from("lern_log").select("muenzen, created_at").eq("name", user)
       .gte("created_at", new Date(Date.now() - 36 * 3600000).toISOString());
     const muenzenHeute = (heuteLogs || []).filter((l: any) => berlinDatum(new Date(l.created_at)) === heute)
@@ -272,7 +275,7 @@ export async function handleVokabeln(
         gemeistert: gemeistertGesamt, muenzenHeute, muenzLimit: MUENZ_TAGESLIMIT,
       },
       sprachen, abzeichenKatalog: ABZEICHEN, rangliste: await rangliste(supabase, heute),
-      shop: shop || [], einloesungen: meine || [],
+      shop: shop || [], einloesungen: meine || [], einsprueche: einsprueche || [],
     });
   }
 
@@ -366,7 +369,7 @@ export async function handleVokabeln(
       const alt = fm.get(w.id);
       const box = ok ? Math.min((alt?.box ?? 0) + 1, 5) : 0;
       updates.push({
-        name: user, vokabel_id: w.id, box,
+        name: user, vokabel_id: w.id, box, box_vorher: alt?.box ?? 0,
         richtig: (alt?.richtig ?? 0) + (ok ? 1 : 0), falsch: (alt?.falsch ?? 0) + (ok ? 0 : 1),
         faellig_am: plusTage(heute, ok ? INTERVALLE[box] : 0), zuletzt: new Date().toISOString(),
       });
@@ -383,7 +386,7 @@ export async function handleVokabeln(
     if (perfekt) xp += 30;
 
     // Münzen mit Tageslimit
-    const { data: letzteLogs } = await supabase.from("lern_log").select("muenzen, sprache, created_at").eq("name", user)
+    const { data: letzteLogs } = await supabase.from("lern_log").select("muenzen, sprache, gesamt, created_at").eq("name", user)
       .gte("created_at", new Date(Date.now() - 8 * 86400000).toISOString());
     const heuteLogs = (letzteLogs || []).filter((l: any) => berlinDatum(new Date(l.created_at)) === heute);
     const muenzenHeute = heuteLogs.reduce((s: number, l: any) => s + l.muenzen, 0);
@@ -420,7 +423,7 @@ export async function handleVokabeln(
     vergib("meister_50", gemeistert >= 50);
     vergib("meister_150", gemeistert >= 150);
     vergib("meister_300", gemeistert >= 300);
-    vergib("fleissig", vollstaendig && heuteLogs.length + 1 >= 3);
+    vergib("fleissig", vollstaendig && heuteLogs.filter((l: any) => l.gesamt > 0).length + 1 >= 3);
     vergib("polyglott", SPRACHEN_PRO_KIND[user].every((s) => sprachenWoche.has(s)));
     vergib("fruehaufsteher", vollstaendig && stunde < 7.5);
     vergib("nachteule", vollstaendig && stunde >= 21);
@@ -602,6 +605,63 @@ export async function handleVokabeln(
     });
   }
 
+  // ---------- „Ich hatte recht“: Einspruch gegen eine falsch gewertete Tipp-Antwort ----------
+  if (action === "vk_einspruch") {
+    const verbot = nurKind(); if (verbot) return verbot;
+    const antwort = String(body.antwort || "").trim().slice(0, 80);
+    if (!antwort) return json({ error: "antwort_fehlt" }, 400);
+    const { data: w } = await supabase.from("quiz_vokabeln").select("id, sprache, wort_de, wort_fremd, besitzer")
+      .eq("id", body.vokabel_id).maybeSingle();
+    if (!w || (w.besitzer && w.besitzer !== user) || !SPRACHEN_PRO_KIND[user].includes(w.sprache)) {
+      return json({ error: "nicht_gefunden" }, 404);
+    }
+    // Nur für Wörter, die gerade (innerhalb von 24 h) falsch beantwortet wurden – und nur, wenn die Antwort wirklich als falsch gilt.
+    const { data: f } = await supabase.from("vokabel_fortschritt").select("zuletzt, falsch")
+      .eq("name", user).eq("vokabel_id", w.id).maybeSingle();
+    if (!f || f.falsch < 1 || Date.now() - new Date(f.zuletzt).getTime() > 24 * 3600000) return json({ error: "zu_alt" }, 400);
+    if (bewerteTippen(antwort, w.wort_fremd).status !== "falsch") return json({ error: "war_richtig" }, 400);
+    const { data: offen } = await supabase.from("einsprueche").select("id, vokabel_id").eq("name", user).eq("status", "offen");
+    if ((offen || []).some((e: any) => e.vokabel_id === w.id)) return json({ ok: true, schon: true });
+    if ((offen || []).length >= 15) return json({ error: "zu_viele_einsprueche" }, 429);
+    const { error } = await supabase.from("einsprueche").insert({
+      name: user, vokabel_id: w.id, sprache: w.sprache, frage: w.wort_de, loesung: w.wort_fremd, antwort,
+    });
+    if (error) return json({ error: "db_error", detail: error.message }, 500);
+    return json({ ok: true });
+  }
+
+  if (action === "vk_einspruch_bearbeiten") {
+    const verbot = nurEltern(); if (verbot) return verbot;
+    const status = body.status === "angenommen" ? "angenommen" : "abgelehnt";
+    const { data: e } = await supabase.from("einsprueche").select("*").eq("id", body.id).eq("status", "offen").maybeSingle();
+    if (!e) return json({ error: "nicht_gefunden" }, 404);
+    await supabase.from("einsprueche").update({ status, bearbeitet_von: user, bearbeitet_am: new Date().toISOString() }).eq("id", e.id);
+    if (status === "angenommen") {
+      // Lernstand wiederherstellen: so, als wäre die Antwort richtig gewesen.
+      const { data: f } = await supabase.from("vokabel_fortschritt").select("*").eq("name", e.name).eq("vokabel_id", e.vokabel_id).maybeSingle();
+      if (f) {
+        const box = Math.max(f.box, Math.min((f.box_vorher ?? 0) + 1, 5));
+        await supabase.from("vokabel_fortschritt").update({
+          box, richtig: f.richtig + 1, falsch: Math.max(0, f.falsch - 1), faellig_am: plusTage(heute, INTERVALLE[box]),
+        }).eq("name", e.name).eq("vokabel_id", e.vokabel_id);
+      }
+      // Punkte nachträglich gutschreiben (wie eine richtige Tipp-Antwort)
+      const p = await profilHolen(supabase, e.name);
+      await supabase.from("lern_profil").update({ xp: p.xp + 15, updated_at: new Date().toISOString() }).eq("name", e.name);
+      await supabase.from("lern_log").insert({ name: e.name, sprache: e.sprache, thema: "Einspruch", richtig: 1, gesamt: 0, xp: 15, muenzen: 1 });
+      await supabase.rpc("vk_muenzen_buchen", { p_name: e.name, p_delta: 1 });
+      // Antwort als gültige Alternative übernehmen (gilt dann für alle, die dieses Wort lernen)
+      if (body.uebernehmen) {
+        const { data: w } = await supabase.from("quiz_vokabeln").select("wort_fremd").eq("id", e.vokabel_id).maybeSingle();
+        if (w && bewerteTippen(e.antwort, w.wort_fremd).status === "falsch") {
+          await supabase.from("quiz_vokabeln").update({ wort_fremd: `${w.wort_fremd} / ${e.antwort}`.slice(0, 160) }).eq("id", e.vokabel_id);
+        }
+      }
+      await pinnwand(supabase, user, `🙋 ${e.name}: „${e.antwort}“ für „${e.frage}“ zählt als richtig (+15 XP, +1 🪙).`);
+    }
+    return json({ ok: true });
+  }
+
   // ---------- Shop: Kinder lösen ein ----------
   if (action === "vk_einloesen") {
     const verbot = nurKind(); if (verbot) return verbot;
@@ -654,6 +714,7 @@ export async function handleVokabeln(
       });
     }
     const { data: offen } = await supabase.from("einloesungen").select("*").eq("status", "offen").order("created_at");
+    const { data: einsprueche } = await supabase.from("einsprueche").select("*").eq("status", "offen").order("created_at");
     const { data: verlauf } = await supabase.from("einloesungen").select("*").neq("status", "offen")
       .order("bearbeitet_am", { ascending: false }).limit(10);
     const { data: belohnungen } = await supabase.from("belohnungen").select("*").order("aktiv", { ascending: false }).order("kosten");
@@ -667,7 +728,7 @@ export async function handleVokabeln(
       themenMap.get(key).anzahl++;
     }
     return json({
-      kinder, offen: offen || [], verlauf: verlauf || [], belohnungen: belohnungen || [],
+      kinder, offen: offen || [], einsprueche: einsprueche || [], verlauf: verlauf || [], belohnungen: belohnungen || [],
       eigeneThemen: [...themenMap.values()], rangliste: await rangliste(supabase, heute),
       sprachenProKind: SPRACHEN_PRO_KIND, sprachName: SPRACH_NAME,
     });

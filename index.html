@@ -1540,7 +1540,8 @@ let vk = {
   runde:null, idx:0, antworten:[], fb:null, kette:0, gewaehlt:null, sende:false,
   ergebnis:null, offeneSprache:null, elternKind:"Mila",
   letzteListe:null,
-  bearbeite:null,         // id der Belohnung, die gerade bearbeitet wird (Elternansicht)       // zuletzt gespeicherte eigene Liste -> „Jetzt abfragen“
+  bearbeite:null,
+  gemeldet:new Set(),     // Wort-IDs, für die in dieser Runde schon „Ich hatte recht“ gemeldet wurde         // id der Belohnung, die gerade bearbeitet wird (Elternansicht)       // zuletzt gespeicherte eigene Liste -> „Jetzt abfragen“
 };
 
 /* Antwortprüfung – identisch zur Edge Function (dort zählt sie verbindlich) */
@@ -1674,6 +1675,10 @@ function renderVokabeln(){
   <div class="card"><h3>🛍️ Belohnungs-Shop <span class="muted" style="font-size:.8rem;">🪙 ${p.muenzen}</span></h3>
     <div class="muted" style="font-size:.72rem;margin-bottom:4px;">Heute erspielt: ${p.muenzenHeute}/${p.muenzLimit} 🪙 (Boni zählen extra)</div>
     ${shop}${meine}</div>
+  ${(d.einsprueche||[]).length ? `<div class="card"><h3>🙋 Deine Einsprüche</h3>${d.einsprueche.map(e=>{
+      const st = {offen:["⏳ wird geprüft","#fbbf24"], angenommen:["✅ anerkannt","#34d399"], abgelehnt:["❌ nicht anerkannt","#fb7185"]}[e.status];
+      return `<div class="vk-shop"><span class="e">${VK_SPRACHEN[e.sprache]?.icon||"📖"}</span><span class="t">${esc(e.frage)}<small>du: „${esc(e.antwort)}“ · erwartet: ${esc(e.loesung)}</small></span>
+        <span class="vk-pill" style="background:${st[1]}33;color:${st[1]}">${st[0]}</span></div>`; }).join("")}</div>` : ""}
   <div class="card"><h3>✍️ Eigene Vokabeln</h3>
     <p class="muted" style="font-size:.8rem;margin-top:0;">Trag deine aktuelle Lektion ein – oder lass dir eine Liste zu einem Thema erstellen.</p>
     <form id="vkEigeneForm">
@@ -1756,7 +1761,15 @@ function renderVkErgebnis(){
     ${e.neueAbzeichen.map(id=>{ const a=kat.find(x=>x.id===id)||{emoji:"🎖️",name:id,text:""}; return `<div class="vk-badge neu"><span class="e" style="font-size:2.4rem;">${a.emoji}</span>${esc(a.name)}<div style="font-weight:500;">${esc(a.text)}</div></div>`; }).join("")}</div></div>`:""}
   ${e.bonus.length ? `<div class="info-box">${e.bonus.map(b=>`${esc(b.grund)}: <b>+${b.muenzen} 🪙</b>`).join("<br>")}</div>`:""}
   ${e.limitErreicht ? `<div class="info-box">🪙 Tageslimit für Münzen erreicht – XP und Fortschritt zählen trotzdem!</div>`:""}
-  ${falsche.length ? `<div class="card"><h3>Nochmal anschauen</h3>${falsche.map(x=>{ const f=fragenMap.get(x.id); return `<div class="vk-shop"><span class="t">${esc(f?.frage)}<small>→ ${esc(x.loesung)}</small></span></div>`; }).join("")}</div>`:""}
+  ${falsche.length ? `<div class="card"><h3>Nochmal anschauen</h3>${falsche.map(x=>{
+      const f=fragenMap.get(x.id);
+      const a=vk.antworten.find(y=>y.id===x.id);
+      const getippt = a && a.typ==="tippen" && String(a.antwort||"").trim();
+      const gemeldet = vk.gemeldet.has(x.id);
+      return `<div class="vk-shop"><span class="t">${esc(f?.frage)}<small>→ ${esc(x.loesung)}${getippt?` · du: „${esc(a.antwort)}“`:""}</small></span>
+        ${getippt ? (gemeldet ? `<span class="vk-pill" style="background:#fbbf2433;color:#fbbf24">⏳ gemeldet</span>`
+          : `<button class="btn ghost small" data-vk-einspruch="${x.id}" title="Wenn deine Antwort auch stimmt (z. B. ein Synonym), prüfen Papa oder Mama das.">🙋 Ich hatte recht</button>`) : ""}</div>`; }).join("")}
+    ${falsche.some(x=>{ const a=vk.antworten.find(y=>y.id===x.id); return a && a.typ==="tippen"; }) ? `<div class="muted" style="font-size:.72rem;margin-top:6px;">🙋 Deine Antwort stimmt auch (z. B. ein Synonym)? Melde sie – Papa oder Mama prüfen und schreiben dir die Punkte gut.</div>` : ""}</div>`:""}
   <div class="row"><button class="btn" id="vkNochmal">🔁 Nochmal</button><button class="btn secondary" id="vkZurArena">🏆 Zur Arena</button></div>`;
 }
 
@@ -1801,6 +1814,16 @@ function renderVkEltern(){
   const verlauf = d.verlauf.map(e=>`<div class="vk-shop"><span class="e">${esc(e.emoji)}</span><span class="t">${esc(e.name)}: ${esc(e.titel)}<small>${e.status==="erledigt"?"✅ freigegeben":"↩️ abgelehnt"} von ${esc(e.bearbeitet_von||"")} · ${e.bearbeitet_am?new Date(e.bearbeitet_am).toLocaleDateString("de-DE"):""}</small></span></div>`).join("");
   return kopf + `
   <div class="card glow-violet"><h3>🎁 Offene Wünsche</h3>${offen}</div>
+  ${d.einsprueche.length ? `<div class="card"><h3>🙋 Einsprüche <span class="muted" style="font-size:.8rem;">${d.einsprueche.length}</span></h3>
+    <div class="muted" style="font-size:.72rem;margin-bottom:4px;">Die Kinder meinen, ihre Antwort stimmt auch. Anerkennen = +15 XP, +1 🪙 und das Wort zählt als gewusst.</div>
+    ${d.einsprueche.map(e=>`<div style="padding:10px 0;border-bottom:1px solid var(--border);">
+      <div style="font-size:.88rem;"><b style="color:${CHILDREN[e.name]?.hex}">${esc(e.name)}</b> ${VK_SPRACHEN[e.sprache]?.icon||""} <b>${esc(e.frage)}</b></div>
+      <div style="font-size:.82rem;margin:4px 0;">Antwort: <b>„${esc(e.antwort)}“</b> <span class="muted">· erwartet: ${esc(e.loesung)}</span></div>
+      <label style="display:flex;align-items:center;gap:6px;font-size:.74rem;margin:6px 0;color:var(--muted);">
+        <input type="checkbox" data-vk-uebernehmen="${e.id}" checked style="width:auto;"> künftig als richtige Alternative akzeptieren</label>
+      <div class="row"><button class="btn small" data-vk-einspruch-ok="${e.id}">✅ Anerkennen</button>
+        <button class="btn small secondary" data-vk-einspruch-nein="${e.id}">❌ Ablehnen</button></div>
+    </div>`).join("")}</div>` : ""}
   <div class="card"><h3>🏁 Wochen-Rangliste</h3>${rang}</div>
   ${kinder}
   <div class="card"><h3>🛍️ Belohnungs-Shop verwalten</h3>
@@ -1844,7 +1867,7 @@ function vkEmojiLeiste(){
 async function vkStarteRunde(sprache, thema){
   const r = await api("vk_runde", {sprache, thema: thema||null});
   if(r.error){ showToast("❌ "+vkFehlerText(r.error)); return; }
-  vk.letzteListe = null;
+  vk.letzteListe = null; vk.gemeldet = new Set();
   vk.runde = r; vk.idx=0; vk.antworten=[]; vk.fb=null; vk.kette=0; vk.gewaehlt=null; vk.ergebnis=null; vk.screen="runde";
   render(); window.scrollTo(0,0);
 }
@@ -1976,6 +1999,24 @@ function attachVkEvents(){
   document.querySelectorAll("[data-vk-bearbeiten]").forEach(b=>b.onclick = ()=>{
     vk.bearbeite = Number(b.dataset.vkBearbeiten); render();
     const f = document.querySelector(`[data-vk-edit-form="${vk.bearbeite}"] input[name="titel"]`); if(f) f.focus();
+  });
+  document.querySelectorAll("[data-vk-einspruch]").forEach(b=>b.onclick = ()=>{
+    const id = b.dataset.vkEinspruch, a = vk.antworten.find(y=>y.id===id);
+    if(!a) return;
+    withPending(b, async ()=>{
+      const r = await api("vk_einspruch", {vokabel_id:id, antwort:a.antwort});
+      if(r.error){ showToast("❌ "+({zu_alt:"Das geht nur direkt nach der Runde.", zu_viele_einsprueche:"Es warten schon viele Einsprüche – erst prüfen lassen.", war_richtig:"Die Antwort zählte schon als richtig."}[r.error]||"Melden hat nicht geklappt.")); return; }
+      vk.gemeldet.add(id); showToast("🙋 Gemeldet – Papa oder Mama prüfen das."); render();
+    });
+  });
+  document.querySelectorAll("[data-vk-einspruch-ok],[data-vk-einspruch-nein]").forEach(b=>b.onclick = ()=>{
+    const id = b.dataset.vkEinspruchOk || b.dataset.vkEinspruchNein, ok = !!b.dataset.vkEinspruchOk;
+    const uebernehmen = !!document.querySelector(`[data-vk-uebernehmen="${id}"]`)?.checked;
+    withPending(b, async ()=>{
+      const r = await api("vk_einspruch_bearbeiten", {id:Number(id), status: ok?"angenommen":"abgelehnt", uebernehmen});
+      if(r.error){ showToast("❌ Hat nicht geklappt"); return; }
+      showToast(ok ? "✅ Anerkannt – Punkte gutgeschrieben" : "Abgelehnt"); await loadVk();
+    });
   });
   document.querySelectorAll("[data-vk-emoji]").forEach(b=>b.onclick = ()=>{
     const feld = b.closest("form")?.querySelector('input[name="emoji"]');
