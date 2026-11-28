@@ -1785,8 +1785,9 @@ function renderVkEltern(){
     <span class="nm" style="color:${CHILDREN[r.name].hex}">${esc(r.name)}${r.krone?" 👑":""}</span><span class="muted" style="font-size:.75rem;">${r.runden} Runden</span><span class="xp">${r.wocheXp} XP</span></div>`).join("");
   const belohnungen = d.belohnungen.map(b=> vk.bearbeite===b.id ? `
     <form class="vk-edit" data-vk-edit-form="${b.id}" style="padding:10px 0;border-bottom:1px solid var(--border);">
-      <div class="row"><input name="emoji" maxlength="4" value="${esc(b.emoji)}" style="flex:0 0 58px;text-align:center;" aria-label="Symbol">
+      <div class="row"><input name="emoji" maxlength="16" value="${esc(b.emoji)}" style="flex:0 0 58px;text-align:center;" aria-label="Symbol">
         <input name="titel" maxlength="60" value="${esc(b.titel)}" required aria-label="Text der Belohnung"></div>
+      ${vkEmojiLeiste()}
       <div class="row" style="margin-top:8px;"><input name="kosten" type="number" min="1" value="${b.kosten}" required aria-label="Preis in Münzen">
         <button class="btn small" type="submit">💾 Speichern</button>
         <button class="btn ghost small" type="button" data-vk-edit-abbruch>Abbrechen</button></div>
@@ -1806,8 +1807,9 @@ function renderVkEltern(){
     <div class="muted" style="font-size:.74rem;margin-bottom:4px;">Richtwert: Eine Lernrunde bringt etwa 10–18 🪙, höchstens ${80} 🪙 am Tag plus Boni.</div>
     ${belohnungen}
     <form id="vkBelohnungForm" style="margin-top:10px;">
-      <div class="row"><input name="emoji" maxlength="4" placeholder="🎁" style="flex:0 0 58px;text-align:center;">
+      <div class="row"><input name="emoji" maxlength="16" placeholder="🎁" style="flex:0 0 58px;text-align:center;" aria-label="Symbol">
         <input name="titel" maxlength="60" placeholder="Neue Belohnung" required></div>
+      ${vkEmojiLeiste()}
       <div class="row" style="margin-top:8px;"><input name="kosten" type="number" min="1" placeholder="Preis in 🪙" required>
         <button class="btn" type="submit">➕ Hinzufügen</button></div>
     </form></div>
@@ -1831,6 +1833,12 @@ function renderVkEltern(){
       <button class="btn ghost small" data-vk-del="${t.sprache}" data-vk-thema="${esc(t.thema)}" aria-label="Liste löschen">🗑️</button></div>`).join("") : ""}
   </div>
   ${verlauf ? `<div class="card"><h3>🧾 Verlauf</h3>${verlauf}</div>` : ""}`;
+}
+
+// Symbol-Auswahl für Belohnungen (am PC gibt es keine bequeme Emoji-Tastatur)
+const VK_EMOJIS = ["🎁","🎲","♟️","🧩","🃏","🍕","🍔","🍦","🍫","🧁","🍿","🎬","🎮","📱","📺","🎵","🎸","📚","🎨","⚽","🎾","🏊","🚲","🛝","🎟️","🏖️","🌙","🛌","💶","⭐"];
+function vkEmojiLeiste(){
+  return `<div class="vk-keys" style="margin:8px 0 0;">${VK_EMOJIS.map(e=>`<button type="button" class="vk-key" data-vk-emoji="${e}" aria-label="Symbol ${e} wählen">${e}</button>`).join("")}</div>`;
 }
 
 async function vkStarteRunde(sprache, thema){
@@ -1968,6 +1976,10 @@ function attachVkEvents(){
   document.querySelectorAll("[data-vk-bearbeiten]").forEach(b=>b.onclick = ()=>{
     vk.bearbeite = Number(b.dataset.vkBearbeiten); render();
     const f = document.querySelector(`[data-vk-edit-form="${vk.bearbeite}"] input[name="titel"]`); if(f) f.focus();
+  });
+  document.querySelectorAll("[data-vk-emoji]").forEach(b=>b.onclick = ()=>{
+    const feld = b.closest("form")?.querySelector('input[name="emoji"]');
+    if(feld){ feld.value = b.dataset.vkEmoji; feld.focus(); }
   });
   document.querySelectorAll("[data-vk-edit-abbruch]").forEach(b=>b.onclick = ()=>{ vk.bearbeite=null; render(); });
   document.querySelectorAll("[data-vk-edit-form]").forEach(f=>f.onsubmit = (e)=>{
