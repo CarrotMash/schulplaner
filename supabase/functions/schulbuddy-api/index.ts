@@ -184,16 +184,22 @@ Deno.serve(async (req) => {
     if (action === "klausur_create") {
       let child = String(body.child || "");
       if (isKind) child = user; // Kinder tragen nur für sich selbst ein
-      const { error } = await supabase.from("klausuren").insert({
+      const { data: neu, error } = await supabase.from("klausuren").insert({
         datum: body.datum,
         titel: `${child}\n${body.fach}`,
         start_date: body.start_date,
         color: body.color,
         child,
         note: body.note || "",
-      });
+      }).select("id").single();
       if (error) return json({ error: "db_error", detail: error.message }, 500);
-      return json({ ok: true });
+      // Kinder bekommen fürs Eintragen 5 Münzen – nach Bestätigung durch ein Elternteil (Vokabel-Arena).
+      if (isKind && neu?.id) {
+        await supabase.from("klausur_boni").insert({
+          klausur_id: neu.id, name: user, fach: String(body.fach || "").slice(0, 40), datum: String(body.datum || "").slice(0, 20),
+        });
+      }
+      return json({ ok: true, bonus: isKind });
     }
 
     if (action === "klausur_update") {

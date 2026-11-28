@@ -191,7 +191,7 @@ async function rangliste(supabase: any, heute: string) {
   const logs = await alle((von, bis) =>
     supabase.from("lern_log").select("name, xp, gesamt, created_at").gte("created_at", seit).order("id").range(von, bis)
   );
-  const { data: profile } = await supabase.from("lern_profil").select("name, xp, streak, letzter_lerntag").in("name", KINDER);
+  const { data: profile } = await supabase.from("lern_profil").select("name, xp, muenzen, streak, letzter_lerntag").in("name", KINDER);
   const pm = new Map((profile || []).map((p: any) => [p.name, p]));
   const woche: Record<string, { xp: number; runden: number }> = {};
   const vor: Record<string, number> = {};
@@ -209,6 +209,7 @@ async function rangliste(supabase: any, heute: string) {
     return {
       name: k, wocheXp: woche[k].xp, runden: woche[k].runden,
       level: levelAusXp(p.xp || 0), streak: aktuelleStreak(p, heute),
+      xpGesamt: p.xp || 0, muenzen: p.muenzen || 0,
       krone: vorwochenSieger.includes(k),
     };
   }).sort((a, b) => b.wocheXp - a.wocheXp || b.runden - a.runden);
@@ -270,6 +271,9 @@ export async function handleVokabeln(
     const { data: einsprueche } = await supabase.from("einsprueche").select("id, frage, loesung, antwort, sprache, status, created_at")
       .eq("name", user).gte("created_at", new Date(Date.now() - 14 * 86400000).toISOString())
       .order("created_at", { ascending: false }).limit(10);
+    const { data: klausurBoni } = await supabase.from("klausur_boni").select("id, fach, datum, muenzen, status, created_at")
+      .eq("name", user).gte("created_at", new Date(Date.now() - 30 * 86400000).toISOString())
+      .order("created_at", { ascending: false }).limit(10);
     const { data: heuteLogs } = await supabase.from("lern_log").select("muenzen, created_at").eq("name", user)
       .gte("created_at", new Date(Date.now() - 36 * 3600000).toISOString());
     const muenzenHeute = (heuteLogs || []).filter((l: any) => berlinDatum(new Date(l.created_at)) === heute)
@@ -283,7 +287,7 @@ export async function handleVokabeln(
         gemeistert: gemeistertGesamt, muenzenHeute, muenzLimit: MUENZ_TAGESLIMIT,
       },
       sprachen, abzeichenKatalog: ABZEICHEN, rangliste: await rangliste(supabase, heute),
-      shop: shop || [], einloesungen: meine || [], einsprueche: einsprueche || [],
+      shop: shop || [], einloesungen: meine || [], einsprueche: einsprueche || [], klausurBoni: klausurBoni || [],
     });
   }
 
@@ -674,6 +678,20 @@ export async function handleVokabeln(
     return json({ ok: true });
   }
 
+  // ---------- Klausur-Bonus bestätigen (Eltern) ----------
+  if (action === "vk_klausurbonus_bearbeiten") {
+    const verbot = nurEltern(); if (verbot) return verbot;
+    const status = body.status === "bestaetigt" ? "bestaetigt" : "abgelehnt";
+    const { data: b } = await supabase.from("klausur_boni").select("*").eq("id", body.id).eq("status", "offen").maybeSingle();
+    if (!b) return json({ error: "nicht_gefunden" }, 404);
+    await supabase.from("klausur_boni").update({ status, bearbeitet_von: user, bearbeitet_am: new Date().toISOString() }).eq("id", b.id);
+    if (status === "bestaetigt") {
+      await supabase.rpc("vk_muenzen_buchen", { p_name: b.name, p_delta: b.muenzen });
+      await pinnwand(supabase, user, `📅 ${b.name}: +${b.muenzen} 🪙 fürs Eintragen von ${b.fach}${b.datum ? ` am ${b.datum}` : ""} – gut organisiert!`);
+    }
+    return json({ ok: true });
+  }
+
   // ---------- Shop: Kinder lösen ein ----------
   if (action === "vk_einloesen") {
     const verbot = nurKind(); if (verbot) return verbot;
@@ -729,6 +747,7 @@ export async function handleVokabeln(
     }
     const { data: offen } = await supabase.from("einloesungen").select("*").eq("status", "offen").order("created_at");
     const { data: einsprueche } = await supabase.from("einsprueche").select("*").eq("status", "offen").order("created_at");
+    const { data: klausurBoni } = await supabase.from("klausur_boni").select("*").eq("status", "offen").order("created_at");
     const { data: verlauf } = await supabase.from("einloesungen").select("*").neq("status", "offen")
       .order("bearbeitet_am", { ascending: false }).limit(10);
     const { data: belohnungen } = await supabase.from("belohnungen").select("*").order("aktiv", { ascending: false }).order("ab_level").order("kosten");
@@ -742,7 +761,7 @@ export async function handleVokabeln(
       themenMap.get(key).anzahl++;
     }
     return json({
-      kinder, offen: offen || [], einsprueche: einsprueche || [], verlauf: verlauf || [], belohnungen: belohnungen || [],
+      kinder, offen: offen || [], einsprueche: einsprueche || [], klausurBoni: klausurBoni || [], verlauf: verlauf || [], belohnungen: belohnungen || [],
       eigeneThemen: [...themenMap.values()], rangliste: await rangliste(supabase, heute),
       sprachenProKind: SPRACHEN_PRO_KIND, sprachName: SPRACH_NAME,
     });
