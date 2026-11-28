@@ -385,7 +385,8 @@ Deno.serve(async (req) => {
         },
         body: JSON.stringify({
           model: "claude-haiku-5-5",
-          max_tokens: 1000,
+          // Großzügig, weil das Modell vor der Antwort intern „nachdenkt“ und das vom selben Budget abgeht.
+          max_tokens: 4000,
           system: systemPrompt,
           messages: history,
         }),
@@ -395,8 +396,9 @@ Deno.serve(async (req) => {
         return json({ error: "anthropic_error", detail: errText }, 502);
       }
       const data = await resp.json();
-      const answer = (data?.content || []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("").trim();
-      return json({ answer });
+      let answer = (data?.content || []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("").trim();
+      if (data?.stop_reason === "max_tokens") answer += "\n\n✂️ (Meine Antwort war zu lang und wurde abgeschnitten – schreib „weiter“, dann mache ich weiter.)";
+      return json({ answer, stop: data?.stop_reason });
     }
 
     // Vokabel-Arena (alle Aktionen mit Präfix "vk_")

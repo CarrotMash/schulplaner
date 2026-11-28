@@ -549,7 +549,7 @@ export async function handleVokabeln(
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": anthropicKey, "anthropic-version": "2023-06-01" },
       body: JSON.stringify({
-        model: "claude-haiku-5-5", max_tokens: 2500,
+        model: "claude-haiku-5-5", max_tokens: 6000,
         system: "Du bist ein erfahrener Fremdsprachenlehrer und erstellst korrekte Vokabellisten. Du antwortest ausschließlich mit gültigem JSON.",
         messages: [{ role: "user", content: prompt }],
       }),
@@ -597,7 +597,7 @@ export async function handleVokabeln(
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": anthropicKey, "anthropic-version": "2023-06-01" },
       body: JSON.stringify({
-        model: "claude-haiku-5-5", max_tokens: 4000,
+        model: "claude-haiku-5-5", max_tokens: 8000,
         system: "Du liest handschriftliche und gedruckte Vokabellisten sehr genau ab. Du antwortest ausschließlich mit gültigem JSON.",
         messages: [{ role: "user", content: [block, { type: "text", text: prompt }] }],
       }),
