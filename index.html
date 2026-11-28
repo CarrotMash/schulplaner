@@ -1510,7 +1510,8 @@ function zeigeNeuigkeiten(){
   const zu = ()=>{ try{ localStorage.setItem(key, "1"); }catch(e){} ov.remove(); };
   ov.querySelector("#neuLos").onclick = ()=>{ zu(); goto("vokabeln"); };
   ov.querySelector("#neuSpaeter").onclick = zu;
-  ov.querySelector("#neuLos").focus();
+  ov.querySelector("#neuLos").focus({preventScroll:true});
+  ov.querySelector(".neu-box").scrollTop = 0;
 }
 
 /* -------------------- VOKABEL-ARENA -------------------- */
