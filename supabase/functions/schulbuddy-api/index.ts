@@ -5,6 +5,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import createHafasClient from "npm:nahsh-hafas@5";
+import { handleVokabeln } from "./vokabeln.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -331,6 +332,10 @@ Deno.serve(async (req) => {
       const answer = data?.content?.[0]?.text || "";
       return json({ answer });
     }
+
+    // Vokabel-Arena (alle Aktionen mit Präfix "vk_")
+    const vk = await handleVokabeln(action, body, user, isKind, supabase, json, ANTHROPIC_API_KEY);
+    if (vk) return vk;
 
     return json({ error: "unknown_action" }, 400);
   } catch (e) {

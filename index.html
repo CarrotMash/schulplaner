@@ -301,6 +301,67 @@ select{ -webkit-appearance:none; appearance:none;
   opacity:0;transition:opacity .25s ease; pointer-events:none; font-weight:600;
 }
 .toast.show{opacity:1;}
+
+/* ---------- Vokabel-Arena ---------- */
+.t-vokabeln{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;min-height:84px;
+  background:linear-gradient(135deg,#f59e0b,#ec4899 55%,#8b5cf6);box-shadow:0 10px 26px rgba(236,72,153,.35);}
+.t-vokabeln .vk-tile-sub{display:block;font-size:.7rem;font-weight:600;opacity:.9;margin-top:3px;font-family:'Inter',sans-serif;}
+.vk-hero{background:linear-gradient(135deg,#f59e0b,#ec4899 55%,#8b5cf6);border:none;}
+.vk-stats{display:flex;gap:8px;margin-top:12px;}
+.vk-stat{flex:1;background:rgba(0,0,0,.22);border-radius:14px;padding:9px 6px;text-align:center;}
+.vk-stat b{display:block;font-size:1.25rem;font-family:'Space Grotesk',sans-serif;}
+.vk-stat span{font-size:.62rem;font-weight:700;opacity:.85;text-transform:uppercase;letter-spacing:.5px;}
+.vk-bar{height:10px;border-radius:10px;background:rgba(0,0,0,.25);overflow:hidden;margin-top:6px;}
+.vk-bar > i{display:block;height:100%;border-radius:10px;background:linear-gradient(90deg,#fde68a,#fff);transition:width .6s ease;}
+.vk-bar.dark{background:#2a2650;}
+.vk-bar.dark > i{background:var(--grad-green);}
+.vk-lang{border-left:5px solid var(--c);}
+.vk-lang-head{display:flex;align-items:center;gap:10px;}
+.vk-lang-head .ic{font-size:1.6rem;}
+.vk-mini{display:flex;gap:12px;font-size:.76rem;color:var(--muted);margin:8px 0 2px;flex-wrap:wrap;}
+.vk-mini b{color:var(--text);}
+.vk-themen{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;}
+.vk-thema{padding:8px 11px;border-radius:12px;border:1.5px solid var(--border);background:#13112180;color:var(--text);
+  font-size:.74rem;font-weight:700;font-family:'Space Grotesk',sans-serif;text-align:left;}
+.vk-thema small{display:block;font-weight:600;color:var(--muted);font-size:.64rem;}
+.vk-thema.voll{border-color:#34d39988;}
+.vk-q{text-align:center;padding:28px 18px;}
+.vk-q .vk-wort{font-size:1.75rem;font-weight:800;font-family:'Space Grotesk',sans-serif;margin:10px 0 4px;word-break:break-word;}
+.vk-opts{display:grid;gap:9px;}
+.vk-opt{padding:15px 14px;border-radius:14px;border:1.5px solid var(--border);background:var(--card);color:var(--text);
+  font-weight:700;font-size:.95rem;text-align:left;transition:transform .1s ease;}
+.vk-opt:active{transform:scale(.97);}
+.vk-opt.ok{background:rgba(52,211,153,.22);border-color:#34d399;}
+.vk-opt.nein{background:rgba(244,63,94,.2);border-color:#fb5674;}
+.vk-keys{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;}
+.vk-key{min-width:38px;padding:9px 8px;border-radius:10px;border:1px solid var(--border);background:#211d3a;color:#fff;font-size:1rem;font-weight:700;}
+.vk-fb{border-radius:14px;padding:13px 15px;margin:12px 0;font-weight:700;font-size:.92rem;}
+.vk-fb.richtig{background:rgba(52,211,153,.16);border:1px solid #34d39999;color:#8ff5cf;}
+.vk-fb.fast{background:rgba(251,191,36,.14);border:1px solid #fbbf2499;color:#fde68a;}
+.vk-fb.falsch{background:rgba(244,63,94,.14);border:1px solid #fb567499;color:#fca5b1;}
+.vk-combo{font-family:'Space Grotesk',sans-serif;font-weight:800;color:#fbbf24;font-size:.85rem;min-width:52px;text-align:right;}
+.vk-big{font-size:3.4rem;font-weight:800;font-family:'Space Grotesk',sans-serif;line-height:1;}
+.vk-badges{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;}
+.vk-badge{text-align:center;font-size:.58rem;font-weight:700;color:var(--muted);line-height:1.2;}
+.vk-badge .e{font-size:1.7rem;display:block;margin-bottom:3px;}
+.vk-badge.zu .e{filter:grayscale(1) brightness(.45);}
+.vk-badge.neu .e{animation:pop .6s ease;}
+@keyframes pop{0%{transform:scale(.3);}70%{transform:scale(1.25);}100%{transform:scale(1);}}
+.vk-rang{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);}
+.vk-rang:last-child{border-bottom:none;}
+.vk-rang .pl{width:26px;text-align:center;font-size:1.15rem;}
+.vk-rang .nm{flex:1;font-weight:700;font-family:'Space Grotesk',sans-serif;}
+.vk-rang .xp{font-weight:800;font-family:'Space Grotesk',sans-serif;}
+.vk-shop{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);}
+.vk-shop:last-child{border-bottom:none;}
+.vk-shop .e{font-size:1.5rem;}
+.vk-shop .t{flex:1;font-weight:700;font-size:.88rem;}
+.vk-shop .t small{display:block;color:var(--muted);font-weight:600;font-size:.7rem;}
+.vk-pill{display:inline-block;padding:3px 9px;border-radius:20px;font-size:.66rem;font-weight:800;}
+.vk-konfetti{position:fixed;top:-40px;z-index:2000;pointer-events:none;font-size:1.4rem;animation:vkfall linear forwards;}
+@keyframes vkfall{to{transform:translateY(110vh) rotate(540deg);opacity:.7;}}
+details.vk-details summary{cursor:pointer;font-weight:700;font-size:.82rem;color:var(--muted);list-style:none;margin-top:10px;}
+details.vk-details summary::-webkit-details-marker{display:none;}
 </style>
 </head>
 <body>
@@ -437,6 +498,7 @@ const NAV_ITEMS = [
   {view:"bus", icon:"🚌", label:"Bus"},
   {view:"ferien", icon:"🌴", label:"Ferien"},
   {view:"schulbuddy", icon:"🤖", label:"KI"},
+  {view:"vokabeln", icon:"🏆", label:"Vokabeln"},
 ];
 
 /* -------------------- State -------------------- */
@@ -475,6 +537,7 @@ function render(){
     case "bus": html = renderBus(); break;
     case "ferien": html = renderFerien(); break;
     case "schulbuddy": html = renderSchulBuddy(); break;
+    case "vokabeln": html = renderVokabeln(); break;
     default: html = renderStart();
   }
   app.innerHTML = `<div class="view">${html}</div>` + renderBottomNav();
@@ -696,6 +759,7 @@ function renderStart(){
     <button class="nav-tile t-ferien" data-view="ferien"><span class="emoji">🌴</span>FERIEN</button>
     <button class="nav-tile t-ki" data-view="schulbuddy"><span class="emoji">🤖</span>KI-TUTOR</button>
     <a class="nav-tile t-wordle" href="https://6mal5.com" target="_blank" rel="noopener"><span class="emoji">🟩</span>WORDLE</a>
+    <button class="nav-tile t-vokabeln" data-view="vokabeln"><span>VOKABEL-ARENA<span class="vk-tile-sub">${CHILD_NAMES.includes(state.user)?"Vokabeln lernen · Münzen sammeln · Belohnungen holen":"Lernfortschritt & Belohnungen der Kinder"}</span></span><span class="emoji">🏆</span></button>
   </div>
 
   <div class="card" style="margin-top:16px;">
@@ -1319,6 +1383,424 @@ async function sendSchulBuddy(frage){
   const box2 = document.getElementById("chatBox"); if(box2) box2.scrollTop = box2.scrollHeight;
 }
 
+/* -------------------- VOKABEL-ARENA -------------------- */
+const VK_SPRACHEN = {
+  en:{name:"Englisch", icon:"📘", color:"#38bdf8", ziel:"ins Englische", tasten:[]},
+  fr:{name:"Französisch", icon:"🥖", color:"#fbbf24", ziel:"ins Französische", tasten:["é","è","ê","à","â","ç","ô","î","û","ë","ï","œ"]},
+  es:{name:"Spanisch", icon:"💃", color:"#fb923c", ziel:"ins Spanische", tasten:["á","é","í","ó","ú","ñ","ü","¿","¡"]},
+};
+const VK_TITEL = [[1,"🐣","Vokabel-Küken"],[3,"🦊","Wort-Fuchs"],[5,"🧭","Sprach-Entdecker"],[8,"⚔️","Vokabel-Ritter"],
+  [12,"🧙","Wort-Magier"],[16,"🐉","Sprach-Drache"],[20,"👑","Polyglott-Legende"]];
+const vkXpFuerLevel = (l)=>50*l*(l-1);
+const vkLevel = (xp)=>Math.max(1, Math.floor((1+Math.sqrt(1+xp/12.5))/2));
+const vkTitel = (lvl)=>{ let t=VK_TITEL[0]; for(const x of VK_TITEL) if(lvl>=x[0]) t=x; return t; };
+
+let vk = {
+  daten:null, eltern:null, laden:false, fehler:null,
+  screen:"home",          // home | runde | ergebnis
+  runde:null, idx:0, antworten:[], fb:null, kette:0, gewaehlt:null, sende:false,
+  ergebnis:null, offeneSprache:null, elternKind:"Mila",
+};
+
+/* Antwortprüfung – identisch zur Edge Function (dort zählt sie verbindlich) */
+function vkNorm(s){ return String(s||"").toLowerCase().replace(/\(.*?\)/g," ").replace(/[’`´]/g,"'").replace(/[.,!?¿¡;:…"«»]/g," ").replace(/\s+/g," ").trim(); }
+function vkOhneAkzente(s){ return s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/œ/g,"oe").replace(/æ/g,"ae"); }
+function vkOhneArtikel(s){ return s.replace(/^(?:(?:the|to|a|an|le|la|les|un|une|des|el|los|las|un|una|unos|unas)\s+|l')/,"").trim(); }
+function vkLev(a,b){ const d=Array.from({length:a.length+1},(_,i)=>[i,...Array(b.length).fill(0)]); for(let j=1;j<=b.length;j++) d[0][j]=j;
+  for(let i=1;i<=a.length;i++) for(let j=1;j<=b.length;j++) d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return d[a.length][b.length]; }
+function vkBewerte(antwort, loesung){
+  const a=vkNorm(antwort); if(!a) return {status:"falsch"};
+  const vs=[...new Set([vkNorm(loesung), ...String(loesung).split(/\s*[\/;]\s*/).map(vkNorm).filter(Boolean)])];
+  if(vs.includes(a)) return {status:"richtig"};
+  const aA=vkOhneAkzente(a);
+  if(vs.some(v=>vkOhneAkzente(v)===aA)) return {status:"fast", hinweis:"Achte auf die Akzente!"};
+  const vArt=vs.find(v=>vkOhneAkzente(vkOhneArtikel(v))===vkOhneAkzente(vkOhneArtikel(a)));
+  if(vArt) return {status:"fast", hinweis: vArt.startsWith("to ")?"Das „to“ gehört dazu!":"Artikel nicht vergessen!"};
+  if(vs.some(v=>v.length>=6 && vkLev(vkOhneAkzente(v),aA)<=1)) return {status:"fast", hinweis:"Kleiner Tippfehler!"};
+  return {status:"falsch"};
+}
+
+function vkKonfetti(){
+  const zeichen=["🎉","⭐","✨","🪙","🔥","💫"];
+  for(let i=0;i<36;i++){
+    const s=document.createElement("span");
+    s.className="vk-konfetti"; s.textContent=zeichen[i%zeichen.length];
+    s.style.left=Math.random()*100+"vw"; s.style.animationDuration=(1.6+Math.random()*1.6)+"s";
+    s.style.animationDelay=(Math.random()*.5)+"s";
+    document.body.appendChild(s); setTimeout(()=>s.remove(), 3800);
+  }
+}
+const vkFehlerText = (e)=>({
+  zu_wenig_woerter:"Zu wenige Wörter in diesem Thema.", zu_wenig_muenzen:"Dafür reichen deine Münzen noch nicht.",
+  ki_limit:"Heute wurden schon 5 KI-Listen erstellt – morgen wieder!", ki_antwort_unbrauchbar:"Die KI hat Quatsch geliefert – versuch's nochmal.",
+  no_api_key:"KI-Schlüssel fehlt.", keine_paare:"Keine Zeile erkannt. Format: deutsch = fremd", thema_fehlt:"Bitte ein Thema angeben.",
+  network_error:"Keine Verbindung.",
+}[e] || "Da ist etwas schiefgelaufen.");
+
+async function loadVk(){
+  vk.laden=true; vk.fehler=null;
+  const istKind = CHILD_NAMES.includes(state.user);
+  const r = await api(istKind ? "vk_uebersicht" : "vk_eltern");
+  vk.laden=false;
+  if(r.error){ vk.fehler=r.error; }
+  else if(istKind) vk.daten=r; else vk.eltern=r;
+  if(state.view==="vokabeln") render();
+}
+
+function renderVokabeln(){
+  if(!CHILD_NAMES.includes(state.user)) return renderVkEltern();
+  if(vk.screen==="runde" && vk.runde) return renderVkRunde();
+  if(vk.screen==="ergebnis" && vk.ergebnis) return renderVkErgebnis();
+  const d = vk.daten;
+  const kopf = `<div class="page-header"><div class="icon-badge" style="background:linear-gradient(135deg,#f59e0b,#ec4899)">🏆</div><h1>Vokabel-Arena</h1></div>`;
+  if(!d) return kopf + (vk.fehler ? `<div class="error-box">❌ ${vkFehlerText(vk.fehler)}</div>` : `<div class="skel skel-block"></div><div class="skel skel-block"></div><div class="skel skel-block"></div>`);
+  const p = d.profil;
+  const [ , tEmoji, tName] = vkTitel(p.level);
+  const von = vkXpFuerLevel(p.level), bis = vkXpFuerLevel(p.level+1);
+  const pct = Math.min(100, Math.round((p.xp-von)/(bis-von)*100));
+  const flammenText = p.heuteGelernt ? "✅ Heute schon gelernt – stark!"
+    : p.streak>0 ? `⚠️ Heute noch eine Runde, sonst erlischt deine ${p.streak}-Tage-Flamme!` : "Starte heute eine neue Flamme 🔥";
+
+  const sprachen = d.sprachen.map(s=>{
+    const m = VK_SPRACHEN[s.code];
+    const offen = vk.offeneSprache===s.code;
+    const pctS = s.gesamt ? Math.round(s.gemeistert/s.gesamt*100) : 0;
+    return `<div class="card vk-lang" style="--c:${m.color}">
+      <div class="vk-lang-head"><span class="ic">${m.icon}</span>
+        <div style="flex:1;"><div style="font-weight:800;font-family:'Space Grotesk',sans-serif;">${m.name}</div>
+        <div class="muted" style="font-size:.72rem;">${s.lernjahr}. Lernjahr · Klasse ${d.klasse}</div></div>
+      </div>
+      <div class="vk-mini"><span>🔁 <b>${s.faellig}</b> fällig</span><span>✨ <b>${s.neu}</b> neu</span><span>⭐ <b>${s.gemeistert}</b>/${s.gesamt} gemeistert</span></div>
+      <div class="vk-bar dark"><i style="width:${pctS}%"></i></div>
+      <div class="row" style="margin-top:12px;">
+        <button class="btn" data-vk-start="${s.code}">▶ ${s.faellig?"Wiederholen & Neues":"Los geht's"}</button>
+        <button class="btn secondary" data-vk-themen="${s.code}" style="flex:0 0 auto;width:auto;">Themen ${offen?"▴":"▾"}</button>
+      </div>
+      ${offen ? `<div class="vk-themen">${s.themen.map(t=>`
+        <button class="vk-thema ${t.gemeistert===t.anzahl?'voll':''}" data-vk-start="${s.code}" data-vk-thema="${esc(t.thema)}">
+          ${t.eigen?"✍️ ":""}${esc(t.thema)}<small>Kl. ${t.klasse} · ${t.gemeistert}/${t.anzahl} ⭐</small></button>
+        ${t.eigen?`<button class="vk-thema" data-vk-del="${s.code}" data-vk-thema="${esc(t.thema)}" aria-label="Eigene Liste löschen">🗑️</button>`:""}`).join("")}</div>` : ""}
+    </div>`;
+  }).join("");
+
+  const medaille = ["🥇","🥈","🥉"];
+  const rang = d.rangliste.liste.map((r,i)=>`<div class="vk-rang">
+      <span class="pl">${r.wocheXp?medaille[i]:"·"}</span><span style="font-size:1.2rem;">${CHILDREN[r.name].emoji}</span>
+      <span class="nm" style="color:${CHILDREN[r.name].hex}">${esc(r.name)}${r.krone?" 👑":""}
+        <div class="muted" style="font-size:.66rem;font-weight:600;">Lvl ${r.level} · ${r.runden} Runden${r.streak?` · 🔥 ${r.streak}`:""}</div></span>
+      <span class="xp">${r.wocheXp} XP</span></div>`).join("");
+
+  const hat = new Set(p.abzeichen);
+  const badges = d.abzeichenKatalog.map(a=>`<div class="vk-badge ${hat.has(a.id)?'':'zu'}" title="${esc(a.text)}"><span class="e">${a.emoji}</span>${esc(a.name)}</div>`).join("");
+
+  const shop = d.shop.length ? d.shop.map(b=>{
+    const fehlt = b.kosten - p.muenzen;
+    return `<div class="vk-shop"><span class="e">${esc(b.emoji)}</span>
+      <span class="t">${esc(b.titel)}<small>${b.kosten} 🪙</small></span>
+      <button class="btn small" data-vk-kaufen="${b.id}" ${fehlt>0?"disabled":""}>${fehlt>0?`noch ${fehlt}`:"Einlösen"}</button></div>`;
+  }).join("") : `<p class="muted" style="font-size:.85rem;">Papa & Mama haben noch keine Belohnungen angelegt.</p>`;
+  const statusPill = {offen:["⏳ wartet","#fbbf24"], erledigt:["✅ freigegeben","#34d399"], abgelehnt:["↩️ abgelehnt","#fb7185"]};
+  const meine = d.einloesungen.length ? `<div class="eyebrow" style="margin-top:12px;">Deine Wünsche</div>` + d.einloesungen.map(e=>`
+    <div class="vk-shop"><span class="e">${esc(e.emoji)}</span><span class="t">${esc(e.titel)}<small>${e.kosten} 🪙 · ${new Date(e.created_at).toLocaleDateString("de-DE")}</small></span>
+      <span class="vk-pill" style="background:${statusPill[e.status][1]}33;color:${statusPill[e.status][1]}">${statusPill[e.status][0]}</span>
+      ${e.status==="offen"?`<button class="btn ghost small" data-vk-zurueck="${e.id}" aria-label="Wunsch zurückziehen">✕</button>`:""}</div>`).join("") : "";
+
+  const sprachOptionen = d.sprachen.map(s=>`<option value="${s.code}">${VK_SPRACHEN[s.code].icon} ${VK_SPRACHEN[s.code].name}</option>`).join("");
+
+  return kopf + `
+  <div class="card vk-hero">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <span style="font-size:2.4rem;">${tEmoji}</span>
+      <div style="flex:1;"><div class="eyebrow" style="color:rgba(255,255,255,.8);">Level ${p.level}</div>
+        <div style="font-size:1.2rem;font-weight:800;font-family:'Space Grotesk',sans-serif;">${tName}</div></div>
+    </div>
+    <div class="vk-bar"><i style="width:${pct}%"></i></div>
+    <div style="font-size:.7rem;opacity:.9;margin-top:4px;">${p.xp} / ${bis} XP bis Level ${p.level+1}</div>
+    <div class="vk-stats">
+      <div class="vk-stat"><b>🔥 ${p.streak}</b><span>Tage-Serie</span></div>
+      <div class="vk-stat"><b>🪙 ${p.muenzen}</b><span>Münzen</span></div>
+      <div class="vk-stat"><b>⭐ ${p.gemeistert}</b><span>Gemeistert</span></div>
+    </div>
+    <div style="font-size:.78rem;margin-top:10px;font-weight:600;">${flammenText}</div>
+  </div>
+  ${sprachen}
+  <div class="card"><h3>🏁 Wochen-Rangliste</h3>
+    <div class="muted" style="font-size:.72rem;margin-bottom:4px;">Zählt deinen Fleiß: XP seit Montag. 👑 = Sieger der Vorwoche</div>${rang}</div>
+  <div class="card"><h3>🎖️ Abzeichen <span class="muted" style="font-size:.8rem;">${hat.size}/${d.abzeichenKatalog.length}</span></h3>
+    <div class="vk-badges">${badges}</div></div>
+  <div class="card"><h3>🛍️ Belohnungs-Shop <span class="muted" style="font-size:.8rem;">🪙 ${p.muenzen}</span></h3>
+    <div class="muted" style="font-size:.72rem;margin-bottom:4px;">Heute erspielt: ${p.muenzenHeute}/${p.muenzLimit} 🪙 (Boni zählen extra)</div>
+    ${shop}${meine}</div>
+  <div class="card"><h3>✍️ Eigene Vokabeln</h3>
+    <p class="muted" style="font-size:.8rem;margin-top:0;">Trag deine aktuelle Lektion ein – oder lass dir eine Liste zu einem Thema erstellen.</p>
+    <form id="vkEigeneForm">
+      <div class="row"><select name="sprache">${sprachOptionen}</select>
+        <input name="thema" maxlength="40" placeholder="z. B. Unit 3" required></div>
+      <label>Wörter (eine Zeile pro Wort)</label>
+      <textarea name="text" rows="5" placeholder="Haus = la maison&#10;Hund = le chien"></textarea>
+      <div id="vkEigeneMsg"></div>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn" type="submit">💾 Speichern</button>
+        <button class="btn secondary" type="button" id="vkKiBtn">✨ KI-Liste zum Thema</button>
+      </div>
+    </form></div>`;
+}
+
+function renderVkRunde(){
+  const r = vk.runde, f = r.fragen[vk.idx], m = VK_SPRACHEN[r.sprache];
+  const pct = Math.round(vk.idx / r.fragen.length * 100);
+  const aufgabe = f.richtung==="de2f" ? `Übersetze ${m.ziel}` : "Was heißt das auf Deutsch?";
+  let antwortHtml;
+  if(f.typ==="mc"){
+    antwortHtml = `<div class="vk-opts">${f.optionen.map((o,i)=>{
+      let cls="";
+      if(vk.fb){ if(vkNorm(o)===vkNorm(f.loesung)) cls="ok"; else if(i===vk.gewaehlt) cls="nein"; }
+      return `<button class="vk-opt ${cls}" data-vk-opt="${i}" ${vk.fb?"disabled":""}>${esc(o)}</button>`;
+    }).join("")}</div>`;
+  }else{
+    antwortHtml = `<form id="vkTippForm">
+      <input id="vkTipp" name="antwort" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Deine Antwort …" ${vk.fb?"disabled":""}>
+      ${m.tasten.length && !vk.fb ? `<div class="vk-keys">${m.tasten.map(t=>`<button type="button" class="vk-key" data-vk-key="${t}">${t}</button>`).join("")}</div>`:""}
+      ${!vk.fb ? `<button class="btn" type="submit" style="margin-top:10px;">Prüfen</button>` : ""}
+    </form>`;
+  }
+  let fbHtml = "";
+  if(vk.fb){
+    const t = vk.fb.status==="richtig" ? `✅ Richtig! ${vk.kette>=3?`🔥 ${vk.kette}er-Kombo!`:""}`
+      : vk.fb.status==="fast" ? `👍 Fast! ${esc(vk.fb.hinweis||"")} Richtig: <b>${esc(f.loesung)}</b>`
+      : `❌ Richtig wäre: <b>${esc(f.loesung)}</b>`;
+    fbHtml = `<div class="vk-fb ${vk.fb.status}">${t}</div><button class="btn" id="vkWeiter">${vk.idx+1<r.fragen.length?"Weiter ➜":"Auswerten 🏁"}</button>`;
+  }
+  return `
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+    <button class="btn ghost small" id="vkAbbruch" aria-label="Runde abbrechen">✕</button>
+    <div style="flex:1;"><div class="vk-bar dark"><i style="width:${pct}%"></i></div></div>
+    <span class="vk-combo">${vk.kette>=2?`🔥×${vk.kette}`:`${vk.idx+1}/${r.fragen.length}`}</span>
+  </div>
+  <div class="card vk-q" style="border-top:4px solid ${m.color};">
+    <div class="eyebrow">${m.icon} ${aufgabe}</div>
+    <div class="vk-wort">${esc(f.frage)}</div>
+    <div class="muted" style="font-size:.7rem;">${esc(f.thema||"")}${f.typ==="tippen"?" · ⌨️ Tipp-Frage (+15 XP)":""}</div>
+  </div>
+  ${antwortHtml}${fbHtml}`;
+}
+
+function renderVkErgebnis(){
+  const e = vk.ergebnis, r = vk.runde;
+  const quote = e.richtig / e.gesamt;
+  const spruch = e.perfekt ? "PERFEKT! Unschlagbar! 🤩" : quote>=.8 ? "Richtig stark! 💪" : quote>=.5 ? "Gut gemacht – dranbleiben! 👍" : "Jede Wiederholung zählt! 🌱";
+  const kat = vk.daten?.abzeichenKatalog || [];
+  const falsche = e.ergebnis.filter(x=>x.status==="falsch");
+  const fragenMap = new Map(r.fragen.map(f=>[f.id,f]));
+  return `
+  <div class="card center vk-hero">
+    <div class="eyebrow" style="color:rgba(255,255,255,.85);">${VK_SPRACHEN[r.sprache].icon} ${esc(r.thema||"Gemischte Runde")}</div>
+    <div class="vk-big" style="margin:10px 0 4px;">${e.richtig}/${e.gesamt}</div>
+    <div style="font-weight:700;">${spruch}</div>
+    <div class="vk-stats">
+      <div class="vk-stat"><b>+${e.xp}</b><span>XP</span></div>
+      <div class="vk-stat"><b>+${e.muenzenGesamt}</b><span>Münzen</span></div>
+      <div class="vk-stat"><b>🔥 ${e.streak}</b><span>Tage-Serie</span></div>
+    </div>
+  </div>
+  ${e.levelNachher>e.levelVorher ? `<div class="success-box center" style="font-size:1rem;">⬆️ LEVEL UP! Du bist jetzt Level ${e.levelNachher}: ${vkTitel(e.levelNachher)[1]} ${vkTitel(e.levelNachher)[2]}</div>`:""}
+  ${e.neueAbzeichen.length ? `<div class="card center"><h3>Neues Abzeichen!</h3><div class="vk-badges" style="grid-template-columns:repeat(${Math.min(e.neueAbzeichen.length,4)},1fr);">
+    ${e.neueAbzeichen.map(id=>{ const a=kat.find(x=>x.id===id)||{emoji:"🎖️",name:id,text:""}; return `<div class="vk-badge neu"><span class="e" style="font-size:2.4rem;">${a.emoji}</span>${esc(a.name)}<div style="font-weight:500;">${esc(a.text)}</div></div>`; }).join("")}</div></div>`:""}
+  ${e.bonus.length ? `<div class="info-box">${e.bonus.map(b=>`${esc(b.grund)}: <b>+${b.muenzen} 🪙</b>`).join("<br>")}</div>`:""}
+  ${e.limitErreicht ? `<div class="info-box">🪙 Tageslimit für Münzen erreicht – XP und Fortschritt zählen trotzdem!</div>`:""}
+  ${falsche.length ? `<div class="card"><h3>Nochmal anschauen</h3>${falsche.map(x=>{ const f=fragenMap.get(x.id); return `<div class="vk-shop"><span class="t">${esc(f?.frage)}<small>→ ${esc(x.loesung)}</small></span></div>`; }).join("")}</div>`:""}
+  <div class="row"><button class="btn" id="vkNochmal">🔁 Nochmal</button><button class="btn secondary" id="vkZurArena">🏆 Zur Arena</button></div>`;
+}
+
+function renderVkEltern(){
+  const kopf = `<div class="page-header"><div class="icon-badge" style="background:linear-gradient(135deg,#f59e0b,#ec4899)">🏆</div><h1>Vokabel-Arena</h1></div>`;
+  const d = vk.eltern;
+  if(!d) return kopf + (vk.fehler ? `<div class="error-box">❌ ${vkFehlerText(vk.fehler)}</div>` : `<div class="skel skel-block"></div><div class="skel skel-block"></div>`);
+  const offen = d.offen.length ? d.offen.map(e=>`<div class="vk-shop"><span class="e">${esc(e.emoji)}</span>
+      <span class="t"><span style="color:${CHILDREN[e.name]?.hex}">${esc(e.name)}</span>: ${esc(e.titel)}<small>${e.kosten} 🪙 · ${new Date(e.created_at).toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"})}</small></span>
+      <button class="btn small" data-vk-ok="${e.id}" aria-label="Freigeben">✅</button>
+      <button class="btn small danger" data-vk-nein="${e.id}" aria-label="Ablehnen">❌</button></div>`).join("")
+    : `<p class="muted" style="font-size:.85rem;margin:0;">Keine offenen Wünsche.</p>`;
+  const heute = new Date().toLocaleDateString("sv-SE",{timeZone:"Europe/Berlin"});
+  const kinder = d.kinder.map(k=>{
+    const [ , te, tn] = vkTitel(k.level);
+    const zuletzt = !k.letzterLerntag ? "noch nie" : k.letzterLerntag===heute ? "heute" : new Date(k.letzterLerntag+"T12:00").toLocaleDateString("de-DE");
+    return `<div class="card" style="border-left:5px solid ${CHILDREN[k.name].hex};">
+      <div style="display:flex;align-items:center;gap:10px;"><span style="font-size:1.6rem;">${CHILDREN[k.name].emoji}</span>
+        <div style="flex:1;"><b style="font-family:'Space Grotesk',sans-serif;">${esc(k.name)}</b> <span class="muted" style="font-size:.75rem;">Kl. ${k.klasse}</span>
+        <div class="muted" style="font-size:.72rem;">${te} Level ${k.level} ${tn} · ${k.xp} XP · ${k.abzeichen} Abzeichen</div></div></div>
+      <div class="vk-mini"><span>🔥 <b>${k.streak}</b> (max ${k.streakMax})</span><span>🪙 <b>${k.muenzen}</b></span><span>Zuletzt: <b>${zuletzt}</b></span></div>
+      ${k.sprachen.map(s=>`<div class="vk-mini"><span style="min-width:96px;">${VK_SPRACHEN[s.code].icon} ${s.name}</span><span>⭐ <b>${s.gemeistert}</b> gemeistert</span><span>📖 ${s.geuebt} geübt</span><span>🔁 ${s.faellig} fällig</span></div>`).join("")}
+    </div>`;
+  }).join("");
+  const rang = d.rangliste.liste.map((r,i)=>`<div class="vk-rang"><span class="pl">${r.wocheXp?["🥇","🥈","🥉"][i]:"·"}</span>
+    <span class="nm" style="color:${CHILDREN[r.name].hex}">${esc(r.name)}${r.krone?" 👑":""}</span><span class="muted" style="font-size:.75rem;">${r.runden} Runden</span><span class="xp">${r.wocheXp} XP</span></div>`).join("");
+  const belohnungen = d.belohnungen.map(b=>`<div class="vk-shop" style="${b.aktiv?"":"opacity:.45"}"><span class="e">${esc(b.emoji)}</span>
+    <span class="t">${esc(b.titel)}<small>${b.kosten} 🪙${b.aktiv?"":" · deaktiviert"}</small></span>
+    <button class="btn ghost small" data-vk-preis="${b.id}" data-vk-kosten="${b.kosten}" aria-label="Preis ändern">✏️</button>
+    <button class="btn ghost small" data-vk-aktiv="${b.id}" data-vk-wert="${b.aktiv?0:1}">${b.aktiv?"Aus":"An"}</button></div>`).join("");
+  const kind = vk.elternKind;
+  const sprachOpt = (d.sprachenProKind[kind]||[]).map(s=>`<option value="${s}">${VK_SPRACHEN[s].icon} ${VK_SPRACHEN[s].name}</option>`).join("");
+  const themen = d.eigeneThemen.filter(t=>t.besitzer===kind);
+  const verlauf = d.verlauf.map(e=>`<div class="vk-shop"><span class="e">${esc(e.emoji)}</span><span class="t">${esc(e.name)}: ${esc(e.titel)}<small>${e.status==="erledigt"?"✅ freigegeben":"↩️ abgelehnt"} von ${esc(e.bearbeitet_von||"")} · ${e.bearbeitet_am?new Date(e.bearbeitet_am).toLocaleDateString("de-DE"):""}</small></span></div>`).join("");
+  return kopf + `
+  <div class="card glow-violet"><h3>🎁 Offene Wünsche</h3>${offen}</div>
+  <div class="card"><h3>🏁 Wochen-Rangliste</h3>${rang}</div>
+  ${kinder}
+  <div class="card"><h3>🛍️ Belohnungs-Shop verwalten</h3>
+    <div class="muted" style="font-size:.74rem;margin-bottom:4px;">Richtwert: Eine Lernrunde bringt etwa 10–18 🪙, höchstens ${80} 🪙 am Tag plus Boni.</div>
+    ${belohnungen}
+    <form id="vkBelohnungForm" style="margin-top:10px;">
+      <div class="row"><input name="emoji" maxlength="4" placeholder="🎁" style="flex:0 0 58px;text-align:center;">
+        <input name="titel" maxlength="60" placeholder="Neue Belohnung" required></div>
+      <div class="row" style="margin-top:8px;"><input name="kosten" type="number" min="1" placeholder="Preis in 🪙" required>
+        <button class="btn" type="submit">➕ Hinzufügen</button></div>
+    </form></div>
+  <div class="card"><h3>📚 Vokabellisten für die Kinder</h3>
+    <div class="row" style="margin-bottom:6px;">${CHILD_NAMES.map(n=>`<button class="kind-chip ${n===kind?'selected':''}" data-vk-kind="${n}" style="${n===kind?`background:${CHILDREN[n].hex}`:""}">${CHILDREN[n].emoji} ${n}</button>`).join("")}</div>
+    <form id="vkEigeneForm">
+      <div class="row"><select name="sprache">${sprachOpt}</select><input name="thema" maxlength="40" placeholder="z. B. Unit 3 / Lektion 4" required></div>
+      <label>Eigene Wörter (eine Zeile: deutsch = fremd) – oder leer lassen und KI nutzen</label>
+      <textarea name="text" rows="4" placeholder="Haus = la maison"></textarea>
+      <div id="vkEigeneMsg"></div>
+      <div class="row" style="margin-top:10px;"><button class="btn" type="submit">💾 Speichern</button>
+        <button class="btn secondary" type="button" id="vkKiBtn">✨ KI-Liste erstellen</button></div>
+    </form>
+    ${themen.length ? `<div class="eyebrow" style="margin-top:14px;">Eigene Listen von ${esc(kind)}</div>`+themen.map(t=>`<div class="vk-shop"><span class="e">${VK_SPRACHEN[t.sprache].icon}</span>
+      <span class="t">${esc(t.thema)}<small>${t.anzahl} Wörter · ${t.quelle==="eigen"?"✍️ selbst eingetragen":"✨ KI"}</small></span>
+      <button class="btn ghost small" data-vk-del="${t.sprache}" data-vk-thema="${esc(t.thema)}" aria-label="Liste löschen">🗑️</button></div>`).join("") : ""}
+  </div>
+  ${verlauf ? `<div class="card"><h3>🧾 Verlauf</h3>${verlauf}</div>` : ""}`;
+}
+
+async function vkStarteRunde(sprache, thema){
+  const r = await api("vk_runde", {sprache, thema: thema||null});
+  if(r.error){ showToast("❌ "+vkFehlerText(r.error)); return; }
+  vk.runde = r; vk.idx=0; vk.antworten=[]; vk.fb=null; vk.kette=0; vk.gewaehlt=null; vk.ergebnis=null; vk.screen="runde";
+  render(); window.scrollTo(0,0);
+}
+function vkAntworten(antwort, optIndex){
+  const f = vk.runde.fragen[vk.idx];
+  const fb = f.typ==="mc" ? {status: vkNorm(antwort)===vkNorm(f.loesung) ? "richtig" : "falsch"} : vkBewerte(antwort, f.loesung);
+  vk.antworten.push({id:f.id, typ:f.typ, richtung:f.richtung, antwort});
+  vk.fb = fb; vk.gewaehlt = optIndex ?? null;
+  vk.kette = fb.status==="falsch" ? 0 : vk.kette+1;
+  render();
+  if(fb.status==="richtig" && f.typ==="mc") setTimeout(()=>{ if(vk.fb===fb) vkWeiter(); }, 750);
+}
+async function vkWeiter(){
+  if(vk.idx+1 < vk.runde.fragen.length){
+    vk.idx++; vk.fb=null; vk.gewaehlt=null; render();
+    const inp=document.getElementById("vkTipp"); if(inp) inp.focus();
+    return;
+  }
+  if(vk.sende) return;
+  vk.sende = true;
+  const btn = document.getElementById("vkWeiter"); if(btn){ btn.disabled=true; btn.innerHTML=`<span class="spin"></span>`; }
+  const e = await api("vk_runde_ende", {sprache: vk.runde.sprache, thema: vk.runde.thema, antworten: vk.antworten});
+  vk.sende = false;
+  if(e.error){ showToast("❌ "+vkFehlerText(e.error)); if(btn){ btn.disabled=false; btn.textContent="Nochmal senden"; } return; }
+  vk.ergebnis = e; vk.screen="ergebnis"; render(); window.scrollTo(0,0);
+  if(e.perfekt || e.levelNachher>e.levelVorher || e.neueAbzeichen.length) vkKonfetti();
+  loadVk(); // Übersicht im Hintergrund aktualisieren
+}
+
+function attachVkEvents(){
+  const $ = (id)=>document.getElementById(id);
+  document.querySelectorAll("[data-vk-start]").forEach(b=>b.onclick = ()=>withPending(b, ()=>vkStarteRunde(b.dataset.vkStart, b.dataset.vkThema)));
+  document.querySelectorAll("[data-vk-themen]").forEach(b=>b.onclick = ()=>{ vk.offeneSprache = vk.offeneSprache===b.dataset.vkThemen?null:b.dataset.vkThemen; render(); });
+  document.querySelectorAll("[data-vk-opt]").forEach(b=>b.onclick = ()=>{
+    if(vk.fb) return; const f=vk.runde.fragen[vk.idx]; const i=Number(b.dataset.vkOpt); vkAntworten(f.optionen[i], i);
+  });
+  const tf = $("vkTippForm");
+  if(tf){
+    const inp=$("vkTipp"); if(inp && !vk.fb) inp.focus();
+    tf.onsubmit = (e)=>{ e.preventDefault(); if(vk.fb) return; vkAntworten(inp.value); };
+    document.querySelectorAll("[data-vk-key]").forEach(k=>k.onclick = ()=>{
+      const s=inp.selectionStart??inp.value.length, en=inp.selectionEnd??s;
+      inp.value = inp.value.slice(0,s)+k.dataset.vkKey+inp.value.slice(en);
+      inp.focus(); inp.setSelectionRange(s+1,s+1);
+    });
+  }
+  if($("vkWeiter")){ $("vkWeiter").onclick = vkWeiter; $("vkWeiter").focus({preventScroll:true}); }
+  if($("vkAbbruch")) $("vkAbbruch").onclick = ()=>{
+    if(vk.antworten.length && !confirm("Runde abbrechen? Bisherige Antworten zählen dann nicht.")) return;
+    vk.screen="home"; vk.runde=null; render();
+  };
+  if($("vkNochmal")) $("vkNochmal").onclick = ()=>withPending($("vkNochmal"), ()=>vkStarteRunde(vk.runde.sprache, vk.runde.thema));
+  if($("vkZurArena")) $("vkZurArena").onclick = ()=>{ vk.screen="home"; vk.runde=null; vk.ergebnis=null; render(); window.scrollTo(0,0); };
+
+  // Shop (Kinder)
+  document.querySelectorAll("[data-vk-kaufen]").forEach(b=>b.onclick = ()=>{
+    const item = vk.daten.shop.find(x=>String(x.id)===b.dataset.vkKaufen);
+    if(!item || !confirm(`„${item.titel}“ für ${item.kosten} 🪙 einlösen? Papa oder Mama bestätigen dann.`)) return;
+    withPending(b, async ()=>{
+      const r = await api("vk_einloesen", {belohnung_id:item.id});
+      if(r.error) showToast("❌ "+vkFehlerText(r.error)); else { showToast("🎁 Wunsch abgeschickt!"); vkKonfetti(); }
+      await loadVk();
+    });
+  });
+  document.querySelectorAll("[data-vk-zurueck]").forEach(b=>b.onclick = ()=>withPending(b, async ()=>{
+    await api("vk_einloesung_zurueckziehen", {id:b.dataset.vkZurueck}); showToast("↩️ Münzen zurückgebucht"); await loadVk();
+  }));
+
+  // Eigene Listen (Kinder & Eltern)
+  const ef = $("vkEigeneForm");
+  if(ef){
+    const fuer = CHILD_NAMES.includes(state.user) ? undefined : vk.elternKind;
+    const msg = $("vkEigeneMsg");
+    ef.onsubmit = (e)=>{ e.preventDefault(); const fd=new FormData(ef);
+      if(!String(fd.get("text")||"").trim()){ msg.innerHTML=`<div class="error-box">Bitte Wörter eintragen – oder „KI-Liste“ nutzen.</div>`; return; }
+      withPending(ef.querySelector('button[type="submit"]'), async ()=>{
+        const r = await api("vk_eigene_speichern", {sprache:fd.get("sprache"), thema:fd.get("thema"), text:fd.get("text"), fuer});
+        if(r.error){ msg.innerHTML=`<div class="error-box">❌ ${vkFehlerText(r.error)}</div>`; return; }
+        showToast(`✅ ${r.anzahl} Wörter gespeichert${r.neuesAbzeichen?" – neues Abzeichen ✍️!":""}`);
+        if(r.neuesAbzeichen) vkKonfetti();
+        if(r.fehler?.length) showToast(`⚠️ ${r.fehler.length} Zeile(n) nicht erkannt`);
+        vk.offeneSprache = fd.get("sprache"); await loadVk();
+      });
+    };
+    $("vkKiBtn").onclick = ()=>{ const fd=new FormData(ef);
+      if(String(fd.get("thema")||"").trim().length<3){ msg.innerHTML=`<div class="error-box">Bitte zuerst ein Thema eingeben (z. B. „Im Restaurant“).</div>`; return; }
+      withPending($("vkKiBtn"), async ()=>{
+        msg.innerHTML=`<div class="info-box">✨ Die KI stellt deine Liste zusammen …</div>`;
+        const r = await api("vk_ki_thema", {sprache:fd.get("sprache"), thema:fd.get("thema"), anzahl:20, fuer});
+        if(r.error){ msg.innerHTML=`<div class="error-box">❌ ${vkFehlerText(r.error)}</div>`; return; }
+        showToast(`✨ ${r.anzahl} Wörter zu „${fd.get("thema")}“ erstellt!`);
+        vk.offeneSprache = fd.get("sprache"); await loadVk();
+      });
+    };
+  }
+  document.querySelectorAll("[data-vk-del]").forEach(b=>b.onclick = ()=>{
+    if(!confirm(`Liste „${b.dataset.vkThema}“ wirklich löschen? Der Lernfortschritt dazu geht verloren.`)) return;
+    const fuer = CHILD_NAMES.includes(state.user) ? undefined : vk.elternKind;
+    withPending(b, async ()=>{ await api("vk_thema_loeschen", {sprache:b.dataset.vkDel, thema:b.dataset.vkThema, fuer}); await loadVk(); });
+  });
+
+  // Eltern
+  document.querySelectorAll("[data-vk-ok],[data-vk-nein]").forEach(b=>b.onclick = ()=>withPending(b, async ()=>{
+    const id = b.dataset.vkOk || b.dataset.vkNein;
+    await api("vk_einloesung_bearbeiten", {id, status: b.dataset.vkOk ? "erledigt" : "abgelehnt"});
+    showToast(b.dataset.vkOk ? "✅ Freigegeben" : "↩️ Abgelehnt, Münzen zurück"); await loadVk();
+  }));
+  document.querySelectorAll("[data-vk-kind]").forEach(b=>b.onclick = ()=>{ vk.elternKind=b.dataset.vkKind; render(); });
+  document.querySelectorAll("[data-vk-aktiv]").forEach(b=>b.onclick = ()=>withPending(b, async ()=>{
+    await api("vk_belohnung_speichern", {id:b.dataset.vkAktiv, aktiv: b.dataset.vkWert==="1"}); await loadVk();
+  }));
+  document.querySelectorAll("[data-vk-preis]").forEach(b=>b.onclick = async ()=>{
+    const neu = prompt("Neuer Preis in Münzen:", b.dataset.vkKosten);
+    if(!neu || !(Number(neu)>0)) return;
+    await api("vk_belohnung_speichern", {id:b.dataset.vkPreis, kosten:Number(neu)}); await loadVk();
+  });
+  const bf = $("vkBelohnungForm");
+  if(bf) bf.onsubmit = (e)=>{ e.preventDefault(); const fd=new FormData(bf);
+    withPending(bf.querySelector('button[type="submit"]'), async ()=>{
+      const r = await api("vk_belohnung_speichern", {titel:fd.get("titel"), kosten:Number(fd.get("kosten")), emoji:fd.get("emoji")||"🎁"});
+      if(r.error) showToast("❌ Bitte Titel und Preis angeben"); else { showToast("✅ Belohnung angelegt"); await loadVk(); }
+    });
+  };
+}
+
 /* =========================================================================
    EVENTS
    ========================================================================= */
@@ -1332,6 +1814,7 @@ function loadViewData(view){
       .then(()=>{ stundenplanLoading=false; render(); });
   }
   if(view==="bus" && state.busHalt) loadBusDepartures(state.busHalt);
+  if(view==="vokabeln"){ if(vk.screen!=="runde") loadVk(); }
 }
 
 // fromPopstate=true, wenn der Aufruf durch die Zurück/Vor-Navigation des Browsers kommt
@@ -1361,6 +1844,7 @@ function attachViewEvents(){
     localStorage.removeItem("schulbuddy_token");
     clearInterval(pinnwandTimer);
     state = {...state, token:null, user:null, view:"start"};
+    vk.daten=null; vk.eltern=null; vk.screen="home"; vk.runde=null; vk.ergebnis=null;
     render();
   };
 
@@ -1518,6 +2002,9 @@ function attachViewEvents(){
     const refresh = document.getElementById("busRefresh");
     if(refresh) refresh.onclick = ()=>loadBusDepartures(state.busHalt);
   }
+
+  /* ---- Vokabel-Arena ---- */
+  if(state.view==="vokabeln") attachVkEvents();
 
   /* ---- SchulBuddy ---- */
   if(state.view==="schulbuddy"){
