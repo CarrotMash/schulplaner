@@ -367,6 +367,25 @@ select{ -webkit-appearance:none; appearance:none;
 @keyframes vkfall{to{transform:translateY(110vh) rotate(540deg);opacity:.7;}}
 details.vk-details summary{cursor:pointer;font-weight:700;font-size:.82rem;color:var(--muted);list-style:none;margin-top:10px;}
 details.vk-details summary::-webkit-details-marker{display:none;}
+
+/* ---------- „Was ist neu?“-Popup ---------- */
+.neu-overlay{position:fixed;inset:0;z-index:3000;background:rgba(8,6,20,.72);backdrop-filter:blur(6px);
+  display:flex;align-items:center;justify-content:center;padding:18px;animation:viewIn .3s ease;}
+.neu-box{width:100%;max-width:440px;max-height:calc(100vh - 36px);overflow-y:auto;border-radius:24px;
+  background:linear-gradient(180deg,#221d42,#1b1830);border:1px solid #3a3470;box-shadow:0 24px 60px rgba(0,0,0,.6);animation:neuPop .45s cubic-bezier(.2,1.4,.4,1);}
+@keyframes neuPop{from{transform:scale(.85) translateY(20px);opacity:0;}to{transform:none;opacity:1;}}
+.neu-kopf{background:linear-gradient(135deg,#f59e0b,#ec4899 55%,#8b5cf6);padding:24px 20px 20px;text-align:center;border-radius:24px 24px 0 0;}
+.neu-kopf .gross{font-size:3rem;line-height:1;animation:neuWackeln 1.6s ease-in-out infinite;display:inline-block;}
+@keyframes neuWackeln{0%,100%{transform:rotate(-8deg);}50%{transform:rotate(8deg) scale(1.08);}}
+.neu-kopf h2{font-size:1.45rem;margin:10px 0 4px;}
+.neu-kopf p{margin:0;font-size:.88rem;opacity:.95;}
+.neu-inhalt{padding:16px 18px 6px;}
+.neu-punkt{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #2c2850;}
+.neu-punkt:last-child{border-bottom:none;}
+.neu-punkt .ic{font-size:1.6rem;flex-shrink:0;width:34px;text-align:center;}
+.neu-punkt b{font-family:'Space Grotesk',sans-serif;font-size:.95rem;}
+.neu-punkt div{font-size:.82rem;color:#c9c4ea;line-height:1.45;}
+.neu-fuss{padding:12px 18px 18px;display:grid;gap:8px;}
 </style>
 </head>
 <body>
@@ -597,7 +616,7 @@ async function boot(){
   render(); // sofort Login/UI zeigen, kein Blank-Screen
   if(state.token){
     const r = await api("verify");
-    if(r.ok){ state.user = r.name; state.view="start"; render(); startPinnwandPolling(); history.replaceState({view:"start"}, "", "#start"); }
+    if(r.ok){ state.user = r.name; state.view="start"; render(); startPinnwandPolling(); history.replaceState({view:"start"}, "", "#start"); zeigeNeuigkeiten(); }
     else { state.token=null; localStorage.removeItem("schulbuddy_token"); render(); }
   }
 }
@@ -681,7 +700,7 @@ function attachLoginEvents(){
       if(r.ok){
         state.token = r.token; state.user = r.name;
         localStorage.setItem("schulbuddy_token", r.token);
-        state.view = "start"; render(); startPinnwandPolling();
+        state.view = "start"; render(); startPinnwandPolling(); zeigeNeuigkeiten();
         history.replaceState({view:"start"}, "", "#start");
       }else{
         document.getElementById("loginMsg").innerHTML = `<div class="error-box">❌ Name oder Passwort falsch.</div>`;
@@ -1447,6 +1466,51 @@ async function sendSchulBuddy(frage){
   sbSending = false;
   render();
   const box2 = document.getElementById("chatBox"); if(box2) box2.scrollTop = box2.scrollHeight;
+}
+
+/* -------------------- „WAS IST NEU?“-POPUP --------------------
+   Erscheint einmal pro Person (gemerkt im Browser). Für die nächste Neuigkeit NEU_VERSION hochzählen. */
+const NEU_VERSION = "2026-11-arena";
+function zeigeNeuigkeiten(){
+  const name = state.user;
+  if(!name) return;
+  const key = `schulbuddy_neu_${NEU_VERSION}_${name}`;
+  try{ if(localStorage.getItem(key)) return; }catch(e){}
+  const istKind = CHILD_NAMES.includes(name);
+  const sprachen = {Mila:"Englisch, Französisch und Spanisch", Jojo:"Englisch und Französisch", Mikko:"Englisch und Französisch"}[name];
+  const punkt = (ic, titel, text)=>`<div class="neu-punkt"><span class="ic">${ic}</span><span><b>${titel}</b><div>${text}</div></span></div>`;
+  const inhalt = istKind ? [
+    punkt("🏆","Die Vokabel-Arena ist eröffnet!", `Hunderte Vokabeln für ${sprachen}, passend zu deiner Klasse. Kurze Runden mit 10 Wörtern – ideal für zwischendurch.`),
+    punkt("⚡","XP sammeln & aufleveln", "Jede richtige Antwort bringt XP, Kombos geben extra. Steig vom 🐣 Vokabel-Küken bis zur 👑 Polyglott-Legende auf!"),
+    punkt("🔥","Halte deine Flamme am Leben", "Eine Runde pro Tag – und deine Serie wächst. Nach 3, 7, 14 und 30 Tagen gibt's Bonus-Münzen."),
+    punkt("🪙","Münzen gegen echte Belohnungen", "Löse deine Münzen im Belohnungs-Shop ein – zum Beispiel für Extra-Bildschirmzeit oder einen Spieleabend, bei dem du das Spiel aussuchst. 😎"),
+    punkt("🏁","Familien-Rangliste", "Wer sammelt diese Woche die meisten XP? Der Wochensieger trägt die 👑 Krone. Es zählt Fleiß – nicht, wer älter ist."),
+    punkt("📷","Foto statt Abtippen", "Fotografier eine Seite aus deinem Vokabelheft – die KI liest die Wörter ab und fragt dich sofort ab. Klappt auch mit Arbeitsblättern im KI-Tutor!"),
+  ].join("") : [
+    punkt("🏆","Neu: die Vokabel-Arena", "Vokabeltrainer für Mila (Englisch, Französisch, Spanisch), Jojo und Mikko (Englisch, Französisch) – mit Wiederholung nach dem Karteikasten-Prinzip."),
+    punkt("🔥","Motivation eingebaut", "XP, Level, Tages-Serien, 15 Abzeichen und eine Wochen-Rangliste, die Fleiß belohnt."),
+    punkt("🛍️","Ihr bestimmt die Belohnungen", "Im Shop legt ihr fest, was die Münzen wert sind. Wünsche erscheinen auf der Pinnwand – ihr gebt frei oder lehnt ab (Münzen kommen dann zurück). Drei Beispiele sind schon angelegt."),
+    punkt("📊","Fortschritt im Blick", "In der Arena seht ihr je Kind und Sprache: geübte und gemeisterte Wörter, Serie und Münzen."),
+    punkt("📷","Fotos auswerten lassen", "Arbeitsblatt im KI-Tutor fotografieren (Tipps statt Lösungen) oder eine Vokabelheft-Seite in der Arena – die Wörter landen direkt in einer Lernliste. Fotos werden nicht gespeichert."),
+  ].join("");
+  const ov = document.createElement("div");
+  ov.className = "neu-overlay";
+  ov.setAttribute("role","dialog"); ov.setAttribute("aria-modal","true"); ov.setAttribute("aria-labelledby","neuTitel");
+  ov.innerHTML = `<div class="neu-box">
+    <div class="neu-kopf"><span class="gross">${istKind?"🚀":"✨"}</span>
+      <h2 id="neuTitel">${istKind?`Hey ${esc(name)}, es gibt was Neues!`:`Neu im SchulBuddy, ${esc(name)}`}</h2>
+      <p>${istKind?"Vokabeln lernen war noch nie so lohnend.":"Vokabeln lernen mit Belohnungssystem – kurz erklärt."}</p></div>
+    <div class="neu-inhalt">${inhalt}</div>
+    <div class="neu-fuss">
+      <button class="btn" id="neuLos">${istKind?"🏆 Ab in die Arena – erste Runde starten!":"🛍️ Belohnungen jetzt festlegen"}</button>
+      <button class="btn ghost" id="neuSpaeter">Später</button>
+    </div></div>`;
+  document.body.appendChild(ov);
+  if(istKind) setTimeout(vkKonfetti, 250);
+  const zu = ()=>{ try{ localStorage.setItem(key, "1"); }catch(e){} ov.remove(); };
+  ov.querySelector("#neuLos").onclick = ()=>{ zu(); goto("vokabeln"); };
+  ov.querySelector("#neuSpaeter").onclick = zu;
+  ov.querySelector("#neuLos").focus();
 }
 
 /* -------------------- VOKABEL-ARENA -------------------- */
