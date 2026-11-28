@@ -502,6 +502,16 @@ const FAECHER = {
   WiPo:{icon:"💼",color:"#64748b",topics:["Demokratie & Wahlen","Grundgesetz","Bundestag & Regierung","Europäische Union","Wirtschaftskreislauf","Markt & Preisbildung","Soziale Marktwirtschaft","Globalisierung","Karikaturanalyse"],
     prompt:"Du bist ein sachlicher Wirtschaft-/Politik-Assistent (WiPo) fuer Gymnasiasten in Schleswig-Holstein (Level: {level}). Erklaere politische und wirtschaftliche Zusammenhaenge verstaendlich mit aktuellen Alltagsbeispielen. Bleibe parteipolitisch neutral und stelle unterschiedliche Positionen fair dar. Bei Karikaturen und Statistiken zeige das Analyse-Vorgehen. Keine fertigen Aufsaetze. Antworte auf Deutsch."},
 };
+// Passende Stufe aus der eingetragenen Klasse ("10a" → Mittelstufe); null, wenn keine Klasse bekannt ist
+function stufeAusKlasse(klasse){
+  const k = Number(String(klasse||"").match(/\d+/)?.[0]);
+  const labels = Object.keys(LEVELS);
+  if(k>=5 && k<=6) return LEVELS[labels[0]];
+  if(k>=7 && k<=10) return LEVELS[labels[1]];
+  if(k===11) return LEVELS[labels[2]];
+  if(k>=12 && k<=13) return LEVELS[labels[3]];
+  return null;
+}
 // Stufen am Gymnasium in Schleswig-Holstein (G9): Orientierungsstufe 5–6, Mittelstufe 7–10, Oberstufe 11–13
 const LEVELS = {
   "Orientierungsstufe (Kl. 5–6)":"Orientierungsstufe, Klasse 5-6, Gymnasium Schleswig-Holstein",
@@ -1455,7 +1465,8 @@ function renderSchulBuddy(){
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
     <button class="btn ghost small" data-fach-back="1" aria-label="Fach wechseln">←</button>
     <div style="flex:1;text-align:center;font-weight:700;color:${info.color};font-family:'Space Grotesk',sans-serif;">${info.icon} ${state.sbFach}
-      <div class="muted" style="font-size:.68rem;font-weight:600;">${esc(Object.keys(LEVELS).find(k=>LEVELS[k]===state.sbLevel)||state.sbLevel)}</div>
+      <div class="muted" style="font-size:.68rem;font-weight:600;">${esc(Object.keys(LEVELS).find(k=>LEVELS[k]===state.sbLevel)||state.sbLevel)}
+        <button class="btn ghost small" data-sb-stufe="1" style="font-size:.66rem;padding:1px 6px;margin-left:4px;">ändern</button></div>
     </div>
     <button class="btn ghost small" id="sbReset" aria-label="Chat zurücksetzen">🗑️</button>
   </div>
@@ -2204,7 +2215,7 @@ function attachViewEvents(){
     await api("logout");
     localStorage.removeItem("schulbuddy_token");
     clearInterval(pinnwandTimer);
-    state = {...state, token:null, user:null, view:"start"};
+    state = {...state, token:null, user:null, view:"start", sbKlasse:undefined, sbFach:null, sbLevel:null, sbAuto:false, sbHistory:[]};
     vk.daten=null; vk.eltern=null; vk.screen="home"; vk.runde=null; vk.ergebnis=null;
     render();
   };
@@ -2335,7 +2346,7 @@ function attachViewEvents(){
     const klasseBtn = document.getElementById("klasseBtn");
     if(klasseBtn) klasseBtn.onclick = async ()=>{
       const neu = prompt("Klasse anpassen:", stundenplanKlasse);
-      if(neu){ await api("kind_info_set", {child:state.stundenplanChild, klasse:neu}); stundenplanKlasse=neu; render(); }
+      if(neu){ await api("kind_info_set", {child:state.stundenplanChild, klasse:neu}); stundenplanKlasse=neu; if(state.stundenplanChild===state.user) state.sbKlasse=neu; render(); }
     };
     if(stundenplanEditMode){
       // Fach-Chip antippen = "bewaffnen" (nochmal antippen = abwählen)
@@ -2369,14 +2380,25 @@ function attachViewEvents(){
 
   /* ---- SchulBuddy ---- */
   if(state.view==="schulbuddy"){
-    document.querySelectorAll("[data-fach]").forEach(b=>b.onclick = ()=>{
-      state.sbFach = b.dataset.fach; state.sbLevel=null; state.sbHistory=[]; render();
+    document.querySelectorAll("[data-fach]").forEach(b=>b.onclick = async ()=>{
+      state.sbFach = b.dataset.fach; state.sbLevel=null; state.sbAuto=false; state.sbHistory=[];
+      // Kinder: Stufe automatisch aus der im Stundenplan eingetragenen Klasse
+      if(CHILD_NAMES.includes(state.user)){
+        if(state.sbKlasse===undefined){ const r = await api("kind_info_get", {child:state.user}); state.sbKlasse = r.klasse || null; }
+        const stufe = stufeAusKlasse(state.sbKlasse);
+        if(stufe){ state.sbLevel = stufe; state.sbAuto = true; }
+      }
+      render();
     });
     document.querySelectorAll("[data-level]").forEach(b=>b.onclick = ()=>{
-      state.sbLevel = b.dataset.level; render();
+      state.sbLevel = b.dataset.level; state.sbAuto = false; render();
+    });
+    document.querySelectorAll("[data-sb-stufe]").forEach(b=>b.onclick = ()=>{
+      state.sbLevel=null; state.sbAuto=false; state.sbHistory=[]; state.sbBild=null; render();
     });
     document.querySelectorAll("[data-fach-back]").forEach(b=>b.onclick = ()=>{
-      if(state.sbLevel){ state.sbLevel=null; state.sbHistory=[]; state.sbBild=null; } else { state.sbFach=null; }
+      if(state.sbLevel && !state.sbAuto){ state.sbLevel=null; state.sbHistory=[]; state.sbBild=null; }
+      else { state.sbFach=null; state.sbLevel=null; state.sbAuto=false; state.sbHistory=[]; state.sbBild=null; }
       render();
     });
     const sbReset = document.getElementById("sbReset");
