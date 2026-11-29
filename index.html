@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#0f0e1a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎒</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -637,11 +638,80 @@ async function withPending(button, fn){
 }
 
 /* -------------------- Session beim Start prüfen -------------------- */
+const SPRUNG_ZIELE = ["klausuren","stundenplan","bus","ferien","schulbuddy","vokabeln"];
+// Tippen auf eine Benachrichtigung, während die App offen ist: zur passenden Ansicht springen
+window.addEventListener("hashchange", ()=>{
+  const ziel = (location.hash||"").slice(1);
+  if(state.user && SPRUNG_ZIELE.includes(ziel) && state.view!==ziel) goto(ziel, true);
+});
+
+/* -------------------- HANDY-BENACHRICHTIGUNGEN (Web Push) -------------------- */
+let pushStatus = null; // "aktiv" | "aus" | "blockiert" | "nicht_moeglich" | null (unbekannt)
+const pushMoeglich = ()=> "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+async function pushStatusLaden(){
+  if(!pushMoeglich()){ pushStatus = "nicht_moeglich"; }
+  else if(Notification.permission === "denied"){ pushStatus = "blockiert"; }
+  else{
+    try{
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = reg && await reg.pushManager.getSubscription();
+      pushStatus = sub ? "aktiv" : "aus";
+      if(sub) api("push_abo", {abo: sub.toJSON(), geraet: navigator.userAgent}); // Server-Eintrag auffrischen
+    }catch{ pushStatus = "aus"; }
+  }
+  if(state.view==="klausuren") render();
+}
+function b64ZuBytes(b){
+  const s = atob((b + "=".repeat((4 - b.length % 4) % 4)).replace(/-/g,"+").replace(/_/g,"/"));
+  return Uint8Array.from(s, c=>c.charCodeAt(0));
+}
+async function pushAktivieren(){
+  if(!pushMoeglich()) return;
+  const erlaubt = await Notification.requestPermission();
+  if(erlaubt !== "granted"){ pushStatus = erlaubt==="denied" ? "blockiert" : "aus"; render(); return; }
+  try{
+    const reg = await navigator.serviceWorker.register("sw.js");
+    await navigator.serviceWorker.ready;
+    const {key} = await api("push_key");
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64ZuBytes(key)});
+    const r = await api("push_abo", {abo: sub.toJSON(), geraet: navigator.userAgent});
+    if(!r.ok) throw new Error(r.error||"fehler");
+    pushStatus = "aktiv"; render();
+    showToast("🔔 Erinnerungen sind aktiv!");
+    api("push_test");
+  }catch(e){ console.warn("Push", e); showToast("⚠️ Benachrichtigungen konnten nicht aktiviert werden."); }
+}
+async function pushDeaktivieren(){
+  try{
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg && await reg.pushManager.getSubscription();
+    if(sub){ await api("push_abo_loeschen", {endpoint: sub.endpoint}); await sub.unsubscribe(); }
+  }catch{}
+  pushStatus = "aus";
+}
+function pushKarteHtml(){
+  if(pushStatus===null) return "";
+  if(pushStatus==="aktiv") return `<div class="muted" style="font-size:.78rem;margin:-4px 0 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    🔔 Klausur-Erinnerungen auf diesem Handy aktiv (3 Tage und 1 Tag vorher)
+    <button class="btn ghost small" id="pushTest">Test</button><button class="btn ghost small" id="pushAus">Aus</button></div>`;
+  if(pushStatus==="nicht_moeglich") return `<div class="muted" style="font-size:.74rem;margin:-4px 0 12px;">🔕 Benachrichtigungen gehen in diesem Browser nicht. Auf dem iPhone: SchulBuddy erst über „Teilen → Zum Home-Bildschirm“ hinzufügen und von dort öffnen.</div>`;
+  if(pushStatus==="blockiert") return `<div class="muted" style="font-size:.74rem;margin:-4px 0 12px;">🔕 Benachrichtigungen sind für SchulBuddy blockiert. Du kannst sie in den Browser-Einstellungen der Seite wieder erlauben.</div>`;
+  return `<div class="card" style="display:flex;gap:12px;align-items:center;">
+    <div style="font-size:1.6rem;">🔔</div>
+    <div style="flex:1;font-size:.82rem;"><b>Nie mehr eine Klausur verpassen</b><br><span class="muted">Erinnerung aufs Handy 3 Tage und 1 Tag vorher – ${CHILD_NAMES.includes(state.user)?"für deine Klausuren":"für alle Klausuren der Kinder"}.</span></div>
+    <button class="btn small" id="pushAn">Aktivieren</button></div>`;
+}
+
 async function boot(){
   render(); // sofort Login/UI zeigen, kein Blank-Screen
   if(state.token){
     const r = await api("verify");
-    if(r.ok){ state.user = r.name; state.view="start"; render(); startPinnwandPolling(); history.replaceState({view:"start"}, "", "#start"); zeigeNeuigkeiten(); }
+    if(r.ok){
+      const ziel = (location.hash||"").slice(1);
+      state.user = r.name; state.view="start"; render(); startPinnwandPolling(); history.replaceState({view:"start"}, "", "#start");
+      if(SPRUNG_ZIELE.includes(ziel)) goto(ziel); else zeigeNeuigkeiten();
+      pushStatusLaden();
+    }
     else { state.token=null; localStorage.removeItem("schulbuddy_token"); render(); }
   }
 }
@@ -724,7 +794,7 @@ function attachLoginEvents(){
       if(r.ok){
         state.token = r.token; state.user = r.name;
         localStorage.setItem("schulbuddy_token", r.token);
-        state.view = "start"; render(); startPinnwandPolling(); zeigeNeuigkeiten();
+        state.view = "start"; render(); startPinnwandPolling(); zeigeNeuigkeiten(); pushStatusLaden();
         history.replaceState({view:"start"}, "", "#start");
       }else{
         document.getElementById("loginMsg").innerHTML = r.error==="gesperrt"
@@ -1029,6 +1099,7 @@ function renderKlausuren(){
 
   return `
   <div class="page-header"><div class="icon-badge">📅</div><h1>Klausuren</h1></div>
+  ${pushKarteHtml()}
   <div class="card">
     <div class="cal-head">
       <button class="btn ghost small" id="calPrev" aria-label="Vorheriger Monat">←</button>
@@ -2215,6 +2286,7 @@ function attachViewEvents(){
 
   const logoutBtn = document.getElementById("logoutBtn");
   if(logoutBtn) logoutBtn.onclick = async ()=>{
+    await pushDeaktivieren(); pushStatus = null;
     await api("logout");
     localStorage.removeItem("schulbuddy_token");
     clearInterval(pinnwandTimer);
@@ -2241,6 +2313,12 @@ function attachViewEvents(){
   /* ---- Klausuren ---- */
   if(state.view==="klausuren"){
     if(!state.klausurenLoaded) loadKlausuren();
+    if(pushStatus===null) pushStatusLaden();
+    const pushAn = document.getElementById("pushAn"); if(pushAn) pushAn.onclick = ()=>withPending(pushAn, pushAktivieren);
+    const pushTest = document.getElementById("pushTest"); if(pushTest) pushTest.onclick = async ()=>{
+      const r = await api("push_test"); showToast(r.ok ? "🔔 Test-Meldung ist unterwegs" : "⚠️ Test-Meldung ging nicht raus");
+    };
+    const pushAus = document.getElementById("pushAus"); if(pushAus) pushAus.onclick = async ()=>{ await pushDeaktivieren(); render(); };
     document.getElementById("calPrev").onclick = ()=>{
       let m=state.calMonth-1, y=state.calYear; if(m<0){m=11;y--;}
       state.calMonth=m; state.calYear=y; render();

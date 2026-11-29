@@ -6,6 +6,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import createHafasClient from "npm:nahsh-hafas@5";
 import { bildBlock, handleVokabeln, kiLimitOk } from "./vokabeln.ts";
+import { handlePush, pushOhneLogin } from "./push.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -91,6 +92,10 @@ Deno.serve(async (req) => {
   const action = String(body.action || "");
 
   try {
+    // ---------------- Täglicher Cron-Job (eigenes Token statt Login) ----------------
+    const cron = await pushOhneLogin(action, body, supabase, json);
+    if (cron) return cron;
+
     // ---------------- AUTH (kein Token nötig) ----------------
     if (action === "offene_namen") {
       // Familienmitglieder ohne Konto – nur für sie wird „Neu hier?“ angezeigt.
@@ -400,6 +405,10 @@ Deno.serve(async (req) => {
       if (data?.stop_reason === "max_tokens") answer += "\n\n✂️ (Meine Antwort war zu lang und wurde abgeschnitten – schreib „weiter“, dann mache ich weiter.)";
       return json({ answer, stop: data?.stop_reason });
     }
+
+    // Handy-Benachrichtigungen (alle Aktionen mit Präfix "push_")
+    const push = await handlePush(action, body, user, supabase, json);
+    if (push) return push;
 
     // Vokabel-Arena (alle Aktionen mit Präfix "vk_")
     const vk = await handleVokabeln(action, body, user, isKind, supabase, json, ANTHROPIC_API_KEY);
