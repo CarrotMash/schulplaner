@@ -16,6 +16,7 @@ const SPRACH_NAME: Record<string, string> = { en: "Englisch", fr: "Französisch"
 const INTERVALLE = [0, 1, 3, 7, 14, 30]; // Tage bis zur nächsten Abfrage je Leitner-Box
 const GEMEISTERT_AB_BOX = 4;
 const RUNDE_GROESSE = 10;
+const MC_ANTEIL = 0.2; // Anteil der Fragen mit Auswahlfeldern statt Eintippen
 const MUENZ_TAGESLIMIT = 80; // Münzen aus Lernrunden pro Tag (Boni zählen extra)
 const KI_LISTEN_PRO_TAG = 5;
 const ABZEICHEN_BONUS = 20;
@@ -317,8 +318,10 @@ export async function handleVokabeln(
 
     const fragen = mischen(auswahl).map((w) => {
       const box = fm.get(w.id)?.box ?? 0;
-      const typ = box >= 2 && Math.random() < 0.7 ? "tippen" : "mc";
-      const richtung = typ === "tippen" ? "de2f" : Math.random() < 0.5 ? "de2f" : "f2de";
+      // Abgefragt wird immer das deutsche Wort, geantwortet in der Fremdsprache.
+      // In der Regel wird getippt; nur ab und zu (ca. jede 5. Frage) gibt es Auswahlfelder zur Abwechslung.
+      const typ = Math.random() < MC_ANTEIL ? "mc" : "tippen";
+      const richtung = "de2f";
       const frage = richtung === "de2f" ? w.wort_de : w.wort_fremd;
       const loesung = richtung === "de2f" ? w.wort_fremd : w.wort_de;
       let optionen: string[] | undefined;
