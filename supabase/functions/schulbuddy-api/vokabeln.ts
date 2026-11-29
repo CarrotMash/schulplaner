@@ -17,10 +17,10 @@ const INTERVALLE = [0, 1, 3, 7, 14, 30]; // Tage bis zur nächsten Abfrage je Le
 const GEMEISTERT_AB_BOX = 4;
 const RUNDE_GROESSE = 10;
 const MC_ANTEIL = 0.2; // Anteil der Fragen mit Auswahlfeldern statt Eintippen
-const MUENZ_TAGESLIMIT = 80; // Münzen aus Lernrunden pro Tag (Boni zählen extra)
+const MUENZ_TAGESLIMIT = 40; // Münzen aus Lernrunden pro Tag (Boni zählen extra)
 const KI_LISTEN_PRO_TAG = 5;
-const ABZEICHEN_BONUS = 20;
-const LEVEL_BONUS_PRO_LEVEL = 10; // Levelaufstieg auf Level L bringt L × 10 Münzen
+const ABZEICHEN_BONUS = 5;
+const LEVEL_BONUS_PRO_LEVEL = 5; // Levelaufstieg auf Level L bringt L × 5 Münzen
 
 // Münzbonus für alle Level, die zwischen vorher und nachher erreicht wurden
 function levelBonus(vorher: number, nachher: number): { level: number; muenzen: number }[] {
@@ -46,7 +46,11 @@ export const ABZEICHEN = [
   { id: "nachteule", emoji: "🦉", name: "Nachteule", text: "Eine Runde nach 21 Uhr" },
   { id: "eigene_liste", emoji: "✍️", name: "Selbst gemacht", text: "Erste eigene Vokabelliste angelegt" },
 ];
-const STREAK_BONI: Record<number, number> = { 3: 10, 7: 25, 14: 50, 30: 100, 60: 150, 100: 250 };
+const STREAK_BONI: Record<number, number> = { 3: 5, 7: 10, 14: 25, 30: 50, 60: 75, 100: 125 };
+// Münzen pro Runde (seit 29.11.2026 etwa halbiert, damit die Belohnungen ihren Wert behalten)
+export function rundenMuenzenRoh(richtig: number, vollstaendig: boolean, perfekt: boolean): number {
+  return Math.floor(richtig / 2) + (vollstaendig && richtig >= 5 ? 2 : 0) + (perfekt ? 3 : 0);
+}
 
 // ---------------- Datum (immer Berliner Zeit) ----------------
 function berlinDatum(d: Date = new Date()): string {
@@ -405,7 +409,8 @@ export async function handleVokabeln(
       .gte("created_at", new Date(Date.now() - 8 * 86400000).toISOString());
     const heuteLogs = (letzteLogs || []).filter((l: any) => berlinDatum(new Date(l.created_at)) === heute);
     const muenzenHeute = heuteLogs.reduce((s: number, l: any) => s + l.muenzen, 0);
-    let rundenMuenzen = richtig + (vollstaendig ? 3 : 0) + (perfekt ? 5 : 0);
+    const rundenMuenzenVoll = rundenMuenzenRoh(richtig, vollstaendig, perfekt);
+    let rundenMuenzen = rundenMuenzenVoll;
     rundenMuenzen = Math.max(0, Math.min(rundenMuenzen, MUENZ_TAGESLIMIT - muenzenHeute));
     const bonus: { grund: string; muenzen: number }[] = [];
 
@@ -472,7 +477,7 @@ export async function handleVokabeln(
     }
     return json({
       ergebnis, richtig, gesamt, xp, rundenMuenzen, bonus, muenzenGesamt, kontostand,
-      limitErreicht: rundenMuenzen < richtig + (vollstaendig ? 3 : 0) + (perfekt ? 5 : 0),
+      limitErreicht: rundenMuenzen < rundenMuenzenVoll,
       neueAbzeichen, levelVorher, levelNachher, xpGesamt: neuXp, streak, perfekt,
     });
   }
