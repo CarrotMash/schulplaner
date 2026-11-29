@@ -1536,8 +1536,8 @@ function renderSchulBuddy(){
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
     <button class="btn ghost small" data-fach-back="1" aria-label="Fach wechseln">←</button>
     <div style="flex:1;text-align:center;font-weight:700;color:${info.color};font-family:'Space Grotesk',sans-serif;">${info.icon} ${state.sbFach}
-      <div class="muted" style="font-size:.68rem;font-weight:600;">${esc(Object.keys(LEVELS).find(k=>LEVELS[k]===state.sbLevel)||state.sbLevel)}
-        <button class="btn ghost small" data-sb-stufe="1" style="font-size:.66rem;padding:1px 6px;margin-left:4px;">ändern</button></div>
+      <div class="muted" style="font-size:.68rem;font-weight:600;">${esc(Object.keys(LEVELS).find(k=>LEVELS[k]===state.sbLevel)||state.sbLevel)} ·
+        <a href="#" data-sb-stufe="1" style="color:inherit;text-decoration:underline;">ändern</a></div>
     </div>
     <button class="btn ghost small" id="sbReset" aria-label="Chat zurücksetzen">🗑️</button>
   </div>
@@ -2474,7 +2474,7 @@ function attachViewEvents(){
     document.querySelectorAll("[data-level]").forEach(b=>b.onclick = ()=>{
       state.sbLevel = b.dataset.level; state.sbAuto = false; render();
     });
-    document.querySelectorAll("[data-sb-stufe]").forEach(b=>b.onclick = ()=>{
+    document.querySelectorAll("[data-sb-stufe]").forEach(b=>b.onclick = (e)=>{ e.preventDefault();
       state.sbLevel=null; state.sbAuto=false; state.sbHistory=[]; state.sbBild=null; render();
     });
     document.querySelectorAll("[data-fach-back]").forEach(b=>b.onclick = ()=>{
