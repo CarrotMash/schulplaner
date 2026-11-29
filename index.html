@@ -900,6 +900,7 @@ function renderStart(){
   </div>
 
   <div class="center" style="margin-top:6px;">
+    <button class="btn ghost small" id="kontoBtn">🔐 Mein Konto</button>
     <button class="btn ghost small" id="logoutBtn">⎋ Abmelden</button>
   </div>
   `;
@@ -1658,6 +1659,60 @@ function zeigeModal({emoji, titel, untertitel, inhalt, knopf, knopfAktion, zweit
   ov.querySelector(".neu-box").scrollTop = 0;
 }
 
+/* -------------------- MEIN KONTO -------------------- */
+async function zeigeKonto(){
+  const istKind = CHILD_NAMES.includes(state.user);
+  const info = await api("konto_info");
+  const feld = (name, label, typ="password", extra="") => `<label style="font-size:.74rem;">${label}</label><input type="${typ}" name="${name}" ${extra} style="margin-bottom:8px;">`;
+  const kinderOpts = CHILD_NAMES.map(k=>`<option value="${k}">${CHILDREN[k].emoji} ${k}</option>`).join("");
+  zeigeModal({
+    emoji: "🔐", titel: "Mein Konto", untertitel: `Angemeldet als ${esc(state.user)}`,
+    inhalt: `
+      <form id="kontoPw" class="card" style="margin-bottom:10px;">
+        <b>Passwort ändern</b>
+        ${feld("alt","Aktuelles Passwort","password",'autocomplete="current-password" required')}
+        ${feld("neu","Neues Passwort (mind. 6 Zeichen)","password",'autocomplete="new-password" minlength="6" required')}
+        ${feld("neu2","Neues Passwort wiederholen","password",'autocomplete="new-password" minlength="6" required')}
+        <button class="btn small" type="submit">Passwort speichern</button><div class="konto-msg" style="font-size:.78rem;margin-top:6px;"></div>
+      </form>
+      <form id="kontoFrage" class="card" style="margin-bottom:10px;">
+        <b>Sicherheitsfrage ändern</b>
+        <div class="muted" style="font-size:.74rem;margin:4px 0 8px;">Brauchst du für „Passwort vergessen“. Aktuell: ${esc(info.frage||"–")}</div>
+        ${feld("frage","Neue Frage","text",'maxlength="120" placeholder="z.B. Wie heißt unser erstes Haustier?" required')}
+        ${feld("antwort","Antwort (merk sie dir gut!)","text",'required')}
+        ${feld("pw","Aktuelles Passwort zur Bestätigung","password",'autocomplete="current-password" required')}
+        <button class="btn small" type="submit">Frage speichern</button><div class="konto-msg" style="font-size:.78rem;margin-top:6px;"></div>
+      </form>
+      ${istKind ? "" : `<form id="kontoKind" class="card">
+        <b>👪 Passwort eines Kindes zurücksetzen</b>
+        <div class="muted" style="font-size:.74rem;margin:4px 0 8px;">Falls ein Kind Passwort und Sicherheitsantwort vergessen hat. Das Kind wird auf allen Geräten abgemeldet.</div>
+        <label style="font-size:.74rem;">Kind</label><select name="kind" style="margin-bottom:8px;">${kinderOpts}</select>
+        ${feld("neu","Neues Passwort (mind. 6 Zeichen)","text",'minlength="6" required')}
+        <button class="btn small" type="submit">Zurücksetzen</button><div class="konto-msg" style="font-size:.78rem;margin-top:6px;"></div>
+      </form>`}`,
+    knopf: "Schließen",
+  });
+  const meldung = (form, ok, text)=>{ form.querySelector(".konto-msg").innerHTML = `<span style="color:${ok?"#22c55e":"#ef4444"}">${ok?"✅":"❌"} ${text}</span>`; };
+  const fehlerText = (r)=> r.error==="falsches_passwort" ? "Aktuelles Passwort stimmt nicht."
+    : r.error==="gesperrt" ? `Zu viele Fehlversuche – bitte in ${r.minuten||15} Minuten nochmal.`
+    : r.error==="password_too_short" ? "Das neue Passwort braucht mindestens 6 Zeichen."
+    : r.error==="kein_konto" ? "Dieses Kind hat noch kein Konto." : "Das hat nicht geklappt.";
+  const pw = document.getElementById("kontoPw");
+  pw.onsubmit = async (e)=>{ e.preventDefault(); const f = new FormData(pw);
+    if(f.get("neu")!==f.get("neu2")) return meldung(pw,false,"Die neuen Passwörter sind nicht gleich.");
+    await withPending(pw.querySelector("button"), async ()=>{ const r = await api("konto_passwort_aendern",{passwort:f.get("alt"), neu:f.get("neu")});
+      if(r.ok){ pw.reset(); meldung(pw,true,"Neues Passwort gespeichert."); } else meldung(pw,false,fehlerText(r)); }); };
+  const fr = document.getElementById("kontoFrage");
+  fr.onsubmit = async (e)=>{ e.preventDefault(); const f = new FormData(fr);
+    await withPending(fr.querySelector("button"), async ()=>{ const r = await api("konto_frage_aendern",{passwort:f.get("pw"), frage:f.get("frage"), antwort:f.get("antwort")});
+      if(r.ok){ fr.reset(); meldung(fr,true,"Sicherheitsfrage gespeichert."); } else meldung(fr,false,fehlerText(r)); }); };
+  const kf = document.getElementById("kontoKind");
+  if(kf) kf.onsubmit = async (e)=>{ e.preventDefault(); const f = new FormData(kf);
+    await withPending(kf.querySelector("button"), async ()=>{ const r = await api("konto_kind_reset",{kind:f.get("kind"), neu:f.get("neu")});
+      if(r.ok){ meldung(kf,true,`Neues Passwort für ${esc(f.get("kind"))}: <b>${esc(f.get("neu"))}</b> – bitte weitergeben.`); kf.querySelector('[name=neu]').value=""; }
+      else meldung(kf,false,fehlerText(r)); }); };
+}
+
 function zeigeNeuigkeiten(){
   const name = state.user;
   if(!name) return;
@@ -2285,6 +2340,8 @@ function attachViewEvents(){
   document.querySelectorAll("[data-goto]").forEach(el=>el.onclick = ()=>goto(el.dataset.goto));
 
   const logoutBtn = document.getElementById("logoutBtn");
+  const kontoBtn = document.getElementById("kontoBtn");
+  if(kontoBtn) kontoBtn.onclick = ()=>withPending(kontoBtn, zeigeKonto);
   if(logoutBtn) logoutBtn.onclick = async ()=>{
     await pushDeaktivieren(); pushStatus = null;
     await api("logout");

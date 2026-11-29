@@ -198,6 +198,53 @@ Deno.serve(async (req) => {
     if (!user) return json({ error: "unauthorized" }, 401);
     const isKind = CHILD_NAMES.includes(user);
 
+    // ---------------- Mein Konto ----------------
+    if (action === "konto_info") {
+      const { data } = await supabase.from("nutzer").select("sicherheitsfrage").eq("name", user).maybeSingle();
+      return json({ frage: data?.sicherheitsfrage || "" });
+    }
+
+    if (action === "konto_passwort_aendern" || action === "konto_frage_aendern") {
+      // Beides nur mit dem aktuellen Passwort (Schutz, falls ein Handy entsperrt herumliegt)
+      if (await gesperrt(user, "konto")) return json({ error: "gesperrt", minuten: SPERR_MINUTEN }, 429);
+      const { data: ich } = await supabase.from("nutzer").select("passwort_hash").eq("name", user).maybeSingle();
+      if (!ich || ich.passwort_hash !== (await sha256(String(body.passwort || "")))) {
+        await fehlversuch(user, "konto");
+        return json({ error: "falsches_passwort" }, 401);
+      }
+      await versucheLoeschen(user, "konto");
+      if (action === "konto_passwort_aendern") {
+        const neu = String(body.neu || "");
+        if (neu.length < 6) return json({ error: "password_too_short" }, 400);
+        await supabase.from("nutzer").update({ passwort_hash: await sha256(neu) }).eq("name", user);
+        // andere Geräte abmelden, dieses bleibt angemeldet
+        await supabase.from("sessions").delete().eq("name", user).neq("token", String(body.token || ""));
+        return json({ ok: true });
+      }
+      const frage = String(body.frage || "").trim().slice(0, 120);
+      const antwort = String(body.antwort || "").trim();
+      if (!frage || !antwort) return json({ error: "missing_security_question" }, 400);
+      await supabase.from("nutzer").update({
+        sicherheitsfrage: frage, sicherheitsantwort_hash: await sha256(antwort.toLowerCase()),
+      }).eq("name", user);
+      return json({ ok: true });
+    }
+
+    if (action === "konto_kind_reset") {
+      // Eltern setzen das Passwort eines Kindes zurück (z. B. wenn auch die Sicherheitsantwort vergessen ist)
+      if (isKind) return json({ error: "nur_eltern" }, 403);
+      const kind = String(body.kind || "");
+      const neu = String(body.neu || "");
+      if (!CHILD_NAMES.includes(kind)) return json({ error: "invalid_name" }, 400);
+      if (neu.length < 6) return json({ error: "password_too_short" }, 400);
+      const { data: vorhanden } = await supabase.from("nutzer").select("name").eq("name", kind).maybeSingle();
+      if (!vorhanden) return json({ error: "kein_konto" }, 404);
+      await supabase.from("nutzer").update({ passwort_hash: await sha256(neu) }).eq("name", kind);
+      await supabase.from("sessions").delete().eq("name", kind);
+      await supabase.from("login_versuche").delete().eq("name", kind);
+      return json({ ok: true });
+    }
+
     if (action === "dashboard") {
       // „heute“ nach Berliner Zeit – der Server läuft in UTC, sonst stimmt die Warnung zwischen 0 und 1/2 Uhr nicht.
       const heute = new Date(new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }) + "T00:00:00Z");
