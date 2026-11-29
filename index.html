@@ -2179,6 +2179,8 @@ function attachVkEvents(){
    ========================================================================= */
 // Lädt die Daten für eine View nach (von goto() und vom Browser-Zurück/Vor via popstate geteilt).
 function loadViewData(view){
+  // Kinder sehen zuerst ihren eigenen Stundenplan; die Geschwister sind oben per Knopf erreichbar.
+  if(view==="stundenplan" && !state.stundenplanChild && CHILD_NAMES.includes(state.user)) state.stundenplanChild = state.user;
   if(view==="klausuren" && !state.klausurenLoaded) loadKlausuren();
   if(view==="stundenplan" && state.stundenplanChild){
     stundenplanLoading = true; render();
@@ -2193,6 +2195,7 @@ function loadViewData(view){
 // (dann NICHT erneut in die History pushen, sonst wächst der Stack unkontrolliert).
 function goto(view, fromPopstate){
   state.view = view;
+  if(view==="stundenplan" && !state.stundenplanChild && CHILD_NAMES.includes(state.user)){ state.stundenplanChild = state.user; stundenplanLoading = true; }
   render();
   if(!fromPopstate) history.pushState({view}, "", "#"+view);
   loadViewData(view);
@@ -2215,7 +2218,7 @@ function attachViewEvents(){
     await api("logout");
     localStorage.removeItem("schulbuddy_token");
     clearInterval(pinnwandTimer);
-    state = {...state, token:null, user:null, view:"start", sbKlasse:undefined, sbFach:null, sbLevel:null, sbAuto:false, sbHistory:[]};
+    state = {...state, token:null, user:null, view:"start", sbKlasse:undefined, stundenplanChild:null, sbFach:null, sbLevel:null, sbAuto:false, sbHistory:[]};
     vk.daten=null; vk.eltern=null; vk.screen="home"; vk.runde=null; vk.ergebnis=null;
     render();
   };
