@@ -17,6 +17,8 @@ const INTERVALLE = [0, 1, 3, 7, 14, 30]; // Tage bis zur nächsten Abfrage je Le
 const GEMEISTERT_AB_BOX = 4;
 const RUNDE_GROESSE = 10;
 const MC_ANTEIL = 0.2; // Anteil der Fragen mit Auswahlfeldern statt Eintippen
+const MAX_FAELLIG_PRO_RUNDE = 4; // Wiederholungen pro Runde, der Rest sind neue Wörter (mehr Abwechslung)
+const PAUSE_MINUTEN = 90; // gerade abgefragte Wörter kommen frühestens danach wieder
 const MUENZ_TAGESLIMIT = 40; // Münzen aus Lernrunden pro Tag (Boni zählen extra)
 const KI_LISTEN_PRO_TAG = 5;
 const ABZEICHEN_BONUS = 5;
@@ -154,7 +156,7 @@ function sichtbareWoerter(supabase: any, kind: string, sprache: string, klasse: 
 }
 async function fortschrittMap(supabase: any, kind: string): Promise<Map<string, any>> {
   const rows = await alle((von, bis) =>
-    supabase.from("vokabel_fortschritt").select("vokabel_id, box, box_vorher, faellig_am, richtig, falsch")
+    supabase.from("vokabel_fortschritt").select("vokabel_id, box, box_vorher, faellig_am, richtig, falsch, zuletzt")
       .eq("name", kind).order("vokabel_id").range(von, bis)
   );
   return new Map(rows.map((r: any) => [r.vokabel_id, r]));
@@ -308,14 +310,19 @@ export async function handleVokabeln(
     if (pool.length < 4) return json({ error: "zu_wenig_woerter" }, 400);
     const fm = await fortschrittMap(supabase, user);
 
-    const faellig = mischen(pool.filter((w) => fm.get(w.id)?.faellig_am <= heute))
-      .sort((a, b) => fm.get(a.id).box - fm.get(b.id).box);
-    const neu = mischen(pool.filter((w) => !fm.has(w.id)))
-      .sort((a, b) => Number(b.klasse === klasse) - Number(a.klasse === klasse));
-    const rest = mischen(pool.filter((w) => fm.has(w.id) && fm.get(w.id).faellig_am > heute))
+    // Gerade erst abgefragte Wörter bekommen eine Pause, damit nicht dieselben Wörter Runde für Runde kommen.
+    const pauseBis = Date.now() - PAUSE_MINUTEN * 60000;
+    const inPause = (w: any) => { const z = fm.get(w.id)?.zuletzt; return !!z && new Date(z).getTime() > pauseBis; };
+    const faellig = mischen(pool.filter((w) => fm.get(w.id)?.faellig_am <= heute && !inPause(w)))
+      .sort((a, b) => String(fm.get(a.id).faellig_am).localeCompare(String(fm.get(b.id).faellig_am)) || fm.get(a.id).box - fm.get(b.id).box);
+    const neu = mischen(pool.filter((w) => !fm.has(w.id)));
+    const rest = mischen(pool.filter((w) => fm.has(w.id) && fm.get(w.id).faellig_am > heute && !inPause(w)))
       .sort((a, b) => String(fm.get(a.id).faellig_am).localeCompare(String(fm.get(b.id).faellig_am)));
-    const auswahl: any[] = [...faellig.slice(0, 7)];
-    for (const w of [...neu, ...faellig.slice(7), ...rest]) {
+    const pausiert = mischen(pool.filter((w) => inPause(w)));
+    // höchstens 4 Wiederholungen (die am längsten fälligen zuerst), Rest neue Wörter aus allen Themen;
+    // nur wenn das nicht reicht: weitere fällige, dann bald fällige, zuletzt pausierte Wörter.
+    const auswahl: any[] = [...faellig.slice(0, MAX_FAELLIG_PRO_RUNDE)];
+    for (const w of [...neu, ...faellig.slice(MAX_FAELLIG_PRO_RUNDE), ...rest, ...pausiert]) {
       if (auswahl.length >= RUNDE_GROESSE) break;
       if (!auswahl.includes(w)) auswahl.push(w);
     }
