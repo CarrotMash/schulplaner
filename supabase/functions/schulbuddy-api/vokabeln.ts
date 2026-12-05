@@ -73,9 +73,15 @@ function wochenStart(datum: string): string {
   const wt = (d.getUTCDay() + 6) % 7; // Mo = 0
   return plusTage(datum, -wt);
 }
+// Level L braucht 150·L·(L−1) XP (seit 05.12.2026 dreimal so viel wie vorher)
 export function levelAusXp(xp: number): number {
-  return Math.max(1, Math.floor((1 + Math.sqrt(1 + xp / 12.5)) / 2));
+  return Math.max(1, Math.floor((1 + Math.sqrt(1 + xp / 37.5)) / 2));
 }
+// Erreichte Level gehen nicht verloren (level_min = Stand bei der Umstellung)
+export function levelVon(p: any, xp: number = p?.xp || 0): number {
+  return Math.max(p?.level_min || 1, levelAusXp(xp));
+}
+const VOLLE_XP_RUNDEN_PRO_TAG = 3; // ab der 4. Runde am Tag gibt es nur halbe XP
 
 // ---------------- Antwort-Bewertung (identisch im Frontend) ----------------
 function norm(s: string): string {
@@ -198,7 +204,7 @@ async function rangliste(supabase: any, heute: string) {
   const logs = await alle((von, bis) =>
     supabase.from("lern_log").select("name, xp, gesamt, created_at").gte("created_at", seit).order("id").range(von, bis)
   );
-  const { data: profile } = await supabase.from("lern_profil").select("name, xp, muenzen, streak, letzter_lerntag").in("name", KINDER);
+  const { data: profile } = await supabase.from("lern_profil").select("name, xp, muenzen, streak, letzter_lerntag, level_min").in("name", KINDER);
   const pm = new Map((profile || []).map((p: any) => [p.name, p]));
   const woche: Record<string, { xp: number; runden: number }> = {};
   const vor: Record<string, number> = {};
@@ -215,7 +221,7 @@ async function rangliste(supabase: any, heute: string) {
     const p: any = pm.get(k) || {};
     return {
       name: k, wocheXp: woche[k].xp, runden: woche[k].runden,
-      level: levelAusXp(p.xp || 0), streak: aktuelleStreak(p, heute),
+      level: levelVon(p), streak: aktuelleStreak(p, heute),
       xpGesamt: p.xp || 0, muenzen: p.muenzen || 0,
       krone: vorwochenSieger.includes(k),
     };
@@ -288,7 +294,7 @@ export async function handleVokabeln(
     return json({
       klasse,
       profil: {
-        xp: profil.xp, muenzen: profil.muenzen, level: levelAusXp(profil.xp),
+        xp: profil.xp, muenzen: profil.muenzen, level: levelVon(profil),
         streak: aktuelleStreak(profil, heute), streakMax: profil.streak_max,
         heuteGelernt: profil.letzter_lerntag === heute, abzeichen: profil.abzeichen || [],
         gemeistert: gemeistertGesamt, muenzenHeute, muenzLimit: MUENZ_TAGESLIMIT,
@@ -423,7 +429,11 @@ export async function handleVokabeln(
 
     // Profil, Serie, Abzeichen
     const profil = await profilHolen(supabase, user);
-    const levelVorher = levelAusXp(profil.xp);
+    const levelVorher = levelVon(profil);
+    // Tagesbremse: ab der 4. vollständigen Runde am Tag nur halbe XP
+    const rundenHeuteVorher = heuteLogs.filter((l: any) => l.gesamt > 0).length;
+    const xpGedrosselt = rundenHeuteVorher >= VOLLE_XP_RUNDEN_PRO_TAG;
+    if (xpGedrosselt) xp = Math.round(xp / 2);
     let streak = profil.streak || 0;
     if (vollstaendig && profil.letzter_lerntag !== heute) {
       streak = profil.letzter_lerntag === plusTage(heute, -1) ? streak + 1 : 1;
@@ -460,7 +470,7 @@ export async function handleVokabeln(
     }
 
     const neuXp = profil.xp + xp;
-    for (const lb of levelBonus(levelVorher, levelAusXp(neuXp))) {
+    for (const lb of levelBonus(levelVorher, levelVon(profil, neuXp))) {
       bonus.push({ grund: `⬆️ Level ${lb.level} erreicht`, muenzen: lb.muenzen });
     }
     await supabase.from("lern_profil").update({
@@ -478,14 +488,14 @@ export async function handleVokabeln(
       const { data } = await supabase.rpc("vk_muenzen_buchen", { p_name: user, p_delta: muenzenGesamt });
       kontostand = data ?? kontostand + muenzenGesamt;
     }
-    const levelNachher = levelAusXp(neuXp);
+    const levelNachher = levelVon(profil, neuXp);
     if (levelNachher > levelVorher && levelNachher % 5 === 0) {
       await pinnwand(supabase, user, `🏆 ${user} hat in der Vokabel-Arena Level ${levelNachher} erreicht!`);
     }
     return json({
       ergebnis, richtig, gesamt, xp, rundenMuenzen, bonus, muenzenGesamt, kontostand,
       limitErreicht: rundenMuenzen < rundenMuenzenVoll,
-      neueAbzeichen, levelVorher, levelNachher, xpGesamt: neuXp, streak, perfekt,
+      neueAbzeichen, levelVorher, levelNachher, xpGesamt: neuXp, streak, perfekt, xpGedrosselt,
     });
   }
 
@@ -679,7 +689,7 @@ export async function handleVokabeln(
       const p = await profilHolen(supabase, e.name);
       await supabase.from("lern_profil").update({ xp: p.xp + 15, updated_at: new Date().toISOString() }).eq("name", e.name);
       await supabase.from("lern_log").insert({ name: e.name, sprache: e.sprache, thema: "Einspruch", richtig: 1, gesamt: 0, xp: 15, muenzen: 1 });
-      const lvBonus = levelBonus(levelAusXp(p.xp), levelAusXp(p.xp + 15)).reduce((s2, b) => s2 + b.muenzen, 0);
+      const lvBonus = levelBonus(levelVon(p), levelVon(p, p.xp + 15)).reduce((s2, b) => s2 + b.muenzen, 0);
       await supabase.rpc("vk_muenzen_buchen", { p_name: e.name, p_delta: 1 + lvBonus });
       // Antwort als gültige Alternative übernehmen (gilt dann für alle, die dieses Wort lernen)
       if (body.uebernehmen) {
@@ -713,7 +723,7 @@ export async function handleVokabeln(
     const { data: b } = await supabase.from("belohnungen").select("*").eq("id", body.belohnung_id).eq("aktiv", true).maybeSingle();
     if (!b) return json({ error: "nicht_gefunden" }, 404);
     const ich = await profilHolen(supabase, user);
-    if (levelAusXp(ich.xp) < (b.ab_level || 1)) return json({ error: "level_zu_niedrig", ab_level: b.ab_level }, 400);
+    if (levelVon(ich) < (b.ab_level || 1)) return json({ error: "level_zu_niedrig", ab_level: b.ab_level }, 400);
     const { data: stand, error } = await supabase.rpc("vk_muenzen_buchen", { p_name: user, p_delta: -b.kosten });
     if (error) return json({ error: "zu_wenig_muenzen" }, 400);
     await supabase.from("einloesungen").insert({ name: user, belohnung_id: b.id, titel: b.titel, emoji: b.emoji, kosten: b.kosten });
@@ -754,7 +764,7 @@ export async function handleVokabeln(
         if (f.faellig_am <= heute) proSprache[s].faellig++;
       }
       kinder.push({
-        name: k, klasse, xp: p.xp, level: levelAusXp(p.xp), muenzen: p.muenzen,
+        name: k, klasse, xp: p.xp, level: levelVon(p), muenzen: p.muenzen,
         streak: aktuelleStreak(p, heute), streakMax: p.streak_max, letzterLerntag: p.letzter_lerntag,
         abzeichen: (p.abzeichen || []).length,
         sprachen: SPRACHEN_PRO_KIND[k].map((s) => ({ code: s, name: SPRACH_NAME[s], ...proSprache[s] })),

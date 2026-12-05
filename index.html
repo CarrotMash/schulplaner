@@ -1611,7 +1611,7 @@ function spielregelnHtml(istKind, name){
   const verdienen = [
     punkt("⚡","Erfahrungspunkte (XP)", "Pro richtiger Antwort 10 XP (angekreuzt) bzw. 15 XP (getippt, 12 bei kleinem Fehler). Extra: +10 für 5 richtige in Folge, +20 für eine fertige Runde, +30 wenn alles richtig ist. XP bestimmen Level und Wochen-Rangliste."),
     punkt("🪙","Münzen", "1 Münze für je 2 richtige Antworten, +2 für eine fertige Runde mit mindestens 5 richtigen, +3 extra wenn alles richtig ist – höchstens 40 am Tag aus Runden. Dazu kommen Boni (siehe unten)."),
-    punkt("⬆️","Level", "Je mehr XP, desto höher dein Level – vom 🐣 Vokabel-Küken bis zur 👑 Polyglott-Legende. Jeder Aufstieg bringt <b>Level × 5 Münzen</b> (Level 5 = 25 🪙) und schaltet Belohnungen frei, die erst ab einem Level erhältlich sind (🔒)."),
+    punkt("⬆️","Level", "Je mehr XP, desto höher dein Level – vom 🐣 Vokabel-Küken bis zur 👑 Polyglott-Legende. Die ersten 3 Runden am Tag bringen volle XP, jede weitere halbe – regelmäßig lernen lohnt sich mehr als alles an einem Tag. Jeder Aufstieg bringt <b>Level × 5 Münzen</b> (Level 5 = 25 🪙) und schaltet Belohnungen frei, die erst ab einem Level erhältlich sind (🔒)."),
     punkt("🎁","Bonus-Münzen", "🔥 Tages-Serie: nach 3 / 7 / 14 / 30 Tagen am Stück +5 / 10 / 25 / 50 · 🎖️ jedes neue Abzeichen +5 · 📅 jede selbst eingetragene Klausur oder Prüfung +5 (sobald Papa oder Mama bestätigt haben)."),
   ].join("");
   return istKind ? [
@@ -1635,7 +1635,7 @@ function spielregelnHtml(istKind, name){
     punkt("🎁","Wünsche freigeben", "Löst ein Kind eine Belohnung ein, erscheint sie unter „Offene Wünsche“ und auf der Pinnwand. ✅ freigeben oder ❌ ablehnen – bei Ablehnung gehen die Münzen zurück."),
     punkt("📅","Klausuren bestätigen", "Trägt ein Kind eine Prüfung selbst ein, wartet ein Bonus von 5 🪙 auf eure Bestätigung. Für eure eigenen Einträge gibt es keinen Bonus."),
     punkt("🙋","Einsprüche prüfen", "Meint ein Kind, eine als falsch gewertete Antwort stimmt auch, entscheidet ihr. Optional wird die Antwort künftig als Alternative akzeptiert."),
-    punkt("🛍️","Shop pflegen", "Symbol, Text, Preis und „ab Level“ jeder Belohnung lassen sich jederzeit ändern. Richtwert bei 1 Runde pro Tag: ca. 140 🪙 und Level 5 nach einer Woche, ca. 450 🪙 und Level 9 nach vier Wochen."),
+    punkt("🛍️","Shop pflegen", "Symbol, Text, Preis und „ab Level“ jeder Belohnung lassen sich jederzeit ändern. Richtwert bei 3 Runden pro Tag: ca. 250 🪙 und Level 5 nach einer Woche, ca. 1.000 🪙 und Level 10 nach gut vier Wochen."),
     abschnitt("Überblick"),
     punkt("👨‍👩‍👧","Familien-Stand", "Level, XP, Münzen und Serie aller Kinder, dazu je Kind und Sprache geübte und gemeisterte Wörter. Fotos (Heftseiten, Arbeitsblätter) werden nur ausgewertet, nicht gespeichert."),
   ].join("");
@@ -1750,8 +1750,8 @@ const VK_SPRACHEN = {
 };
 const VK_TITEL = [[1,"🐣","Vokabel-Küken"],[3,"🦊","Wort-Fuchs"],[5,"🧭","Sprach-Entdecker"],[8,"⚔️","Vokabel-Ritter"],
   [12,"🧙","Wort-Magier"],[16,"🐉","Sprach-Drache"],[20,"👑","Polyglott-Legende"]];
-const vkXpFuerLevel = (l)=>50*l*(l-1);
-const vkLevel = (xp)=>Math.max(1, Math.floor((1+Math.sqrt(1+xp/12.5))/2));
+const vkXpFuerLevel = (l)=>150*l*(l-1); // seit 05.12.2026 dreimal so viel wie vorher
+const vkLevel = (xp)=>Math.max(1, Math.floor((1+Math.sqrt(1+xp/37.5))/2));
 const vkTitel = (lvl)=>{ let t=VK_TITEL[0]; for(const x of VK_TITEL) if(lvl>=x[0]) t=x; return t; };
 
 let vk = {
@@ -1821,8 +1821,9 @@ function renderVokabeln(){
   if(!d) return kopf + (vk.fehler ? `<div class="error-box">❌ ${vkFehlerText(vk.fehler)}</div>` : `<div class="skel skel-block"></div><div class="skel skel-block"></div><div class="skel skel-block"></div>`);
   const p = d.profil;
   const [ , tEmoji, tName] = vkTitel(p.level);
-  const von = vkXpFuerLevel(p.level), bis = vkXpFuerLevel(p.level+1);
-  const pct = Math.min(100, Math.round((p.xp-von)/(bis-von)*100));
+  // Level aus der Zeit vor der Umstellung bleiben erhalten – dann startet der Balken bei 0
+  const von = Math.min(p.xp, vkXpFuerLevel(p.level)), bis = vkXpFuerLevel(p.level+1);
+  const pct = Math.max(0, Math.min(100, Math.round((p.xp-von)/(bis-von)*100)));
   const flammenText = p.heuteGelernt ? "✅ Heute schon gelernt – stark!"
     : p.streak>0 ? `⚠️ Heute noch eine Runde, sonst erlischt deine ${p.streak}-Tage-Flamme!` : "Starte heute eine neue Flamme 🔥";
 
@@ -1989,6 +1990,7 @@ function renderVkErgebnis(){
     ${e.neueAbzeichen.map(id=>{ const a=kat.find(x=>x.id===id)||{emoji:"🎖️",name:id,text:""}; return `<div class="vk-badge neu"><span class="e" style="font-size:2.4rem;">${a.emoji}</span>${esc(a.name)}<div style="font-weight:500;">${esc(a.text)}</div></div>`; }).join("")}</div></div>`:""}
   ${e.bonus.length ? `<div class="info-box">${e.bonus.map(b=>`${esc(b.grund)}: <b>+${b.muenzen} 🪙</b>`).join("<br>")}</div>`:""}
   ${e.limitErreicht ? `<div class="info-box">🪙 Tageslimit für Münzen erreicht – XP und Fortschritt zählen trotzdem!</div>`:""}
+  ${e.xpGedrosselt ? `<div class="info-box">⏳ Ab der 4. Runde am Tag gibt es halbe XP – morgen wieder volle Punkte. Üben lohnt sich trotzdem: jedes Wort zählt für deinen Lernstand!</div>`:""}
   ${falsche.length ? `<div class="card"><h3>Nochmal anschauen</h3>${falsche.map(x=>{
       const f=fragenMap.get(x.id);
       const a=vk.antworten.find(y=>y.id===x.id);
@@ -2064,7 +2066,7 @@ function renderVkEltern(){
   <div class="card"><h3>🏁 Wochen-Rangliste</h3>${rang}</div>
   ${kinder}
   <div class="card"><h3>🛍️ Belohnungs-Shop verwalten</h3>
-    <div class="muted" style="font-size:.74rem;margin-bottom:4px;">Richtwert: Eine Lernrunde bringt etwa 4–10 🪙, höchstens 40 🪙 am Tag plus Boni. Jeder Levelaufstieg bringt Level × 5 🪙. „ab Level“: Belohnung erst ab diesem Level einlösbar (ca. Level 5 nach 1 Woche, Level 10 nach 4–5 Wochen bei täglich 1 Runde).</div>
+    <div class="muted" style="font-size:.74rem;margin-bottom:4px;">Richtwert: Eine Lernrunde bringt etwa 4–10 🪙, höchstens 40 🪙 am Tag plus Boni. Jeder Levelaufstieg bringt Level × 5 🪙. „ab Level“: Belohnung erst ab diesem Level einlösbar (bei 3 Runden pro Tag ca. Level 5 nach 1 Woche, Level 10 nach gut 4 Wochen; ab der 4. Runde am Tag gibt es nur halbe XP).</div>
     ${belohnungen}
     <form id="vkBelohnungForm" style="margin-top:10px;">
       <div class="row"><input name="emoji" maxlength="16" placeholder="🎁" style="flex:0 0 58px;text-align:center;" aria-label="Symbol">
