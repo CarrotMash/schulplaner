@@ -77,6 +77,19 @@ async function sendeAn(supabase: any, namen: string[], meldung: Record<string, u
 export async function pushOhneLogin(
   action: string, body: Record<string, any>, supabase: any, json: (b: unknown, s?: number) => Response,
 ): Promise<Response | null> {
+  // Export für das Google-Apps-Skript in Papas Google-Konto (Klausuren → Google Kalender), eigenes Token
+  if (action === "kalender_export") {
+    const token = await geheimnis(supabase, "kalender_token");
+    if (!token || String(body.kalender_token || "") !== token) return json({ error: "forbidden" }, 403);
+    const { data } = await supabase.from("klausuren").select("id, titel, child, start_date, note")
+      .gte("start_date", berlinDatum()).order("start_date");
+    return json({
+      klausuren: (data || []).map((k: any) => ({
+        id: k.id, child: k.child, fach: String(k.titel || "").split("\n").pop() || "Klausur",
+        start_date: String(k.start_date).slice(0, 10), note: k.note || "",
+      })),
+    });
+  }
   if (action !== "push_erinnerungen") return null;
   const token = await geheimnis(supabase, "cron_token");
   if (!token || String(body.cron_token || "") !== token) return json({ error: "forbidden" }, 403);
