@@ -735,6 +735,11 @@ export async function handleVokabeln(
     if (error) return json({ error: "zu_wenig_muenzen" }, 400);
     await supabase.from("einloesungen").insert({ name: user, belohnung_id: b.id, titel: b.titel, emoji: b.emoji, kosten: b.kosten });
     await pinnwand(supabase, user, `${b.emoji} ${user} möchte „${b.titel}“ einlösen (${b.kosten} 🪙) – bitte in der Vokabel-Arena bestätigen.`);
+    await elternMelden(supabase, {
+      title: `${b.emoji} ${user} möchte eine Belohnung einlösen`,
+      body: `„${b.titel}“ für ${b.kosten} 🪙 – bitte in der Vokabel-Arena freigeben.`,
+      url: "./#vokabeln", tag: `einloesung-${user}-${b.id}`,
+    });
     return json({ ok: true, kontostand: stand });
   }
 
