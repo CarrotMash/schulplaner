@@ -73,6 +73,11 @@ async function sendeAn(supabase: any, namen: string[], meldung: Record<string, u
   return ok;
 }
 
+// Meldung an die Eltern (z. B. wenn etwas freizugeben ist); Fehler dürfen die eigentliche Aktion nie stören
+export async function elternMelden(supabase: any, meldung: Record<string, unknown>): Promise<void> {
+  try { await sendeAn(supabase, ELTERN, meldung); } catch (e) { console.error("eltern_push", String(e)); }
+}
+
 // Aktionen ohne Login (nur der tägliche Cron-Job)
 export async function pushOhneLogin(
   action: string, body: Record<string, any>, supabase: any, json: (b: unknown, s?: number) => Response,

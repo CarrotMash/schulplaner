@@ -6,7 +6,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import createHafasClient from "npm:nahsh-hafas@5";
 import { bildBlock, handleVokabeln, kiLimitOk } from "./vokabeln.ts";
-import { handlePush, pushOhneLogin } from "./push.ts";
+import { elternMelden, handlePush, pushOhneLogin } from "./push.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -281,6 +281,11 @@ Deno.serve(async (req) => {
       if (isKind && neu?.id) {
         await supabase.from("klausur_boni").insert({
           klausur_id: neu.id, name: user, fach: String(body.fach || "").slice(0, 40), datum: String(body.datum || "").slice(0, 20),
+        });
+        await elternMelden(supabase, {
+          title: `📅 ${user} hat eine Klausur eingetragen`,
+          body: `${String(body.fach || "Klausur")}${body.datum ? ` am ${body.datum}` : ""} – bitte in der Vokabel-Arena bestätigen (+5 🪙).`,
+          url: "./#vokabeln", tag: `klausurbonus-${neu.id}`,
         });
       }
       return json({ ok: true, bonus: isKind });

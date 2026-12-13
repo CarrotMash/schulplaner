@@ -54,6 +54,8 @@ export function rundenMuenzenRoh(richtig: number, vollstaendig: boolean, perfekt
   return Math.floor(richtig / 2) + (vollstaendig && richtig >= 5 ? 2 : 0) + (perfekt ? 3 : 0);
 }
 
+import { elternMelden } from "./push.ts";
+
 // ---------------- Datum (immer Berliner Zeit) ----------------
 function berlinDatum(d: Date = new Date()): string {
   return d.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }); // YYYY-MM-DD
@@ -667,6 +669,11 @@ export async function handleVokabeln(
       name: user, vokabel_id: w.id, sprache: w.sprache, frage: w.wort_de, loesung: w.wort_fremd, antwort,
     });
     if (error) return json({ error: "db_error", detail: error.message }, 500);
+    await elternMelden(supabase, {
+      title: `🙋 Einspruch von ${user}`,
+      body: `„${w.wort_de}“: ${user} schrieb „${antwort}“ (gespeichert: ${w.wort_fremd}) – bitte in der Vokabel-Arena prüfen.`,
+      url: "./#vokabeln", tag: `einspruch-${w.id}-${user}`,
+    });
     return json({ ok: true });
   }
 
