@@ -387,6 +387,9 @@ details.vk-details summary::-webkit-details-marker{display:none;}
 .neu-punkt b{font-family:'Space Grotesk',sans-serif;font-size:.95rem;}
 .neu-punkt div{font-size:.82rem;color:#c9c4ea;line-height:1.45;}
 .neu-fuss{padding:12px 18px 18px;display:grid;gap:8px;}
+.pw-wrap{position:relative;}
+.pw-wrap input{width:100%;padding-right:46px;box-sizing:border-box;}
+.pw-auge{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;font-size:1.15rem;cursor:pointer;padding:4px 6px;line-height:1;}
 </style>
 </head>
 <body>
@@ -734,7 +737,8 @@ function renderLogin(){
     ${t==='login' ? renderLoginForm() : t==='reg' ? renderRegForm() : renderResetForm()}
   </div>`;
 }
-function nameOptions(sel){
+function letzterName(){ try{ return localStorage.getItem("schulbuddy_letzter_name")||""; }catch(e){ return ""; } }
+function nameOptions(sel=letzterName()){
   return NAMEN.map(n=>`<option value="${n}" ${n===sel?'selected':''}>${CHILDREN[n].emoji} ${n}</option>`).join("");
 }
 function renderLoginForm(){
@@ -782,7 +786,20 @@ function renderResetForm(){
     <div style="margin-top:16px;"><button class="btn" type="submit">Passwort zurücksetzen</button></div>
   </form>`;
 }
+function passwortAugen(root){
+  root.querySelectorAll('input[type="password"]').forEach(inp=>{
+    if(inp.parentElement.classList.contains("pw-wrap")) return;
+    const w=document.createElement("div"); w.className="pw-wrap";
+    inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+    const b=document.createElement("button"); b.type="button"; b.className="pw-auge";
+    b.textContent="👁️"; b.title="Passwort anzeigen"; b.setAttribute("aria-label","Passwort anzeigen");
+    b.onclick=()=>{ const zeigen=inp.type==="password"; inp.type=zeigen?"text":"password";
+      b.textContent=zeigen?"🙈":"👁️"; b.title=zeigen?"Passwort verbergen":"Passwort anzeigen"; b.setAttribute("aria-label",b.title); inp.focus(); };
+    w.appendChild(b);
+  });
+}
 function attachLoginEvents(){
+  passwortAugen(document);
   document.querySelectorAll(".tab").forEach(t=>t.onclick = ()=>{ state.loginTab=t.dataset.tab; render(); });
 
   const lf = document.getElementById("loginForm");
@@ -794,6 +811,7 @@ function attachLoginEvents(){
       if(r.ok){
         state.token = r.token; state.user = r.name;
         localStorage.setItem("schulbuddy_token", r.token);
+        try{ localStorage.setItem("schulbuddy_letzter_name", r.name); }catch(e){}
         state.view = "start"; render(); startPinnwandPolling(); zeigeNeuigkeiten(); pushStatusLaden();
         history.replaceState({view:"start"}, "", "#start");
       }else{
